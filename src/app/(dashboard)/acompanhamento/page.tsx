@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import Link from 'next/link'
 import { formatDataPura, hojeISO } from '@/lib/utils'
+import { ehDataPura } from '@/lib/indicadores'
 import { agruparPorProcesso, diasParaPrazo, textoPrazo } from '@/lib/pendencias'
 import { labelTipoProcesso } from '@/lib/processosTipos'
 import {
@@ -434,7 +435,7 @@ function ProjetoCard({ projeto, servicoPrestado }: {
               <span className="font-mono">Nº {projeto.protocoloCodigoOrgao}</span>
             </div>
           )}
-          {projeto.protocoloData && (
+          {projeto.protocoloData && ehDataPura(projeto.protocoloData) && (
             <div className="flex items-center gap-2 text-xs text-gray-500">
               <Clock className="w-3.5 h-3.5 text-gray-300 flex-shrink-0" />
               <span>

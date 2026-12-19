@@ -17,7 +17,10 @@ const PAGAMENTO_EM_ABERTO = ['PENDENTE', 'VENCIDO']
 // criadoEm, dataConclusao etc. são instantes reais. Para classificar por dia
 // ou mês, data pura usa o calendário UTC e instante usa o fuso de São Paulo.
 
-function ehDataPura(d: Date) {
+// Também identifica data ESTIMADA: o que a pessoa informa no formulário é data pura; quando o
+// protocolo não tinha data, o sistema gravou um instante (com hora) no lugar.
+export function ehDataPura(data: Date | string) {
+  const d = new Date(data)
   return d.getUTCHours() === 0 && d.getUTCMinutes() === 0 && d.getUTCSeconds() === 0 && d.getUTCMilliseconds() === 0
 }
 
@@ -232,6 +235,31 @@ export function diasEntre(inicio: Date | string, fim: Date | string): number {
   const a = new Date(inicio), b = new Date(fim)
   if (isNaN(a.getTime()) || isNaN(b.getTime())) return NaN
   return (Date.parse(chaveDia(b)) - Date.parse(chaveDia(a))) / DIA_MS
+}
+
+// ── Tempos médios com a origem de cada número ───────────────────────────────
+export type ItemTempo = {
+  id: string          // projeto (link para conferência)
+  codigo: string
+  nome: string
+  inicio: Date | string | null
+  fim: Date | string | null
+  avisos?: string[]   // motivos para conferir as datas (não tiram o item da média)
+}
+
+// Média + lista do que entrou e do que ficou de fora (e por quê): nada é descartado em silêncio.
+export function resumoTempo(itens: ItemTempo[], semInicio: string, semFim: string) {
+  const considerados: (ItemTempo & { dias: number })[] = []
+  const descartados: (ItemTempo & { motivo: string })[] = []
+  for (const i of itens) {
+    if (!i.inicio) { descartados.push({ ...i, motivo: semInicio }); continue }
+    if (!i.fim) { descartados.push({ ...i, motivo: semFim }); continue }
+    const dias = diasEntre(i.inicio, i.fim)
+    if (!(dias >= 0)) { descartados.push({ ...i, motivo: 'Data final anterior à inicial' }); continue }
+    considerados.push({ ...i, dias })
+  }
+  considerados.sort((a, b) => a.dias - b.dias)
+  return { ...mediaDias(considerados.map(i => ({ inicio: i.inicio!, fim: i.fim! }))), considerados, descartados }
 }
 
 export function mediaDias(pares: { inicio: Date | string; fim: Date | string }[]) {

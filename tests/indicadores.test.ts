@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {
   chaveDia, chaveMes, hojeDataPura, inicioMesSP, ultimosMeses,
   resumoPagamentos, evolucaoFinanceira, recebidoPorForma,
-  resumoEtapas, contarPorMes, servicosContratados, mediaDias, inicioExecucao, diasEntre,
+  resumoEtapas, contarPorMes, servicosContratados, mediaDias, inicioExecucao, diasEntre, resumoTempo, ehDataPura,
   type PagamentoKPI,
 } from '../src/lib/indicadores.ts'
 
@@ -139,4 +139,22 @@ test('início da execução: dataInicio, senão histórico, senão aprovação',
   assert.equal(inicioExecucao({}, hist.slice(0, 1)).data?.toISOString(), '2026-09-01T12:00:00.000Z')
   assert.equal(inicioExecucao({ dataAprovacao: '2026-08-30T00:00:00.000Z' }, []).data?.toISOString(), '2026-08-30T00:00:00.000Z')
   assert.deepEqual(inicioExecucao({}, []), { data: null, estimado: false })
+})
+
+test('tempo médio mostra o que entrou e por que o resto ficou de fora', () => {
+  const p = (id: string, inicio: string | null, fim: string | null) => ({ id, codigo: id, nome: id, inicio, fim })
+  const r = resumoTempo([
+    p('a', '2026-01-01T00:00:00.000Z', '2026-04-11T00:00:00.000Z'),
+    p('b', '2026-01-01T00:00:00.000Z', '2026-01-15T00:00:00.000Z'),
+    p('c', null, '2026-01-15T00:00:00.000Z'),
+    p('d', '2026-02-01T00:00:00.000Z', '2026-01-15T00:00:00.000Z'),
+  ], 'sem protocolo', 'sem emissão')
+  assert.equal(r.media, 57)
+  assert.deepEqual(r.considerados.map(i => [i.id, i.dias]), [['b', 14], ['a', 100]])
+  assert.deepEqual(r.descartados.map(i => [i.id, i.motivo]), [['c', 'sem protocolo'], ['d', 'Data final anterior à inicial']])
+})
+
+test('data informada é pura; instante gravado no lugar é estimativa', () => {
+  assert.equal(ehDataPura('2026-11-10T00:00:00.000Z'), true)
+  assert.equal(ehDataPura('2026-11-10T14:22:10.123Z'), false)
 })

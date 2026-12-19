@@ -7,7 +7,8 @@ import {
   LineChart, Line, PieChart, Pie, Cell, Legend
 } from 'recharts'
 import { RefreshCw } from 'lucide-react'
-import { formatCurrency, ETAPA_LABELS } from '@/lib/utils'
+import Link from 'next/link'
+import { formatCurrency, formatDate, ETAPA_LABELS } from '@/lib/utils'
 
 const CORES = [
   '#22c55e', '#3b82f6', '#8b5cf6', '#f59e0b', '#ef4444',
@@ -21,10 +22,31 @@ function fmtEixo(v: number) {
   return String(v)
 }
 
+// Cada média diz exatamente quais datas usa e abre a lista dos projetos que a compõem
+const TEMPOS = [
+  {
+    chave: 'operacional', cor: 'bg-indigo-500', unidade: 'projeto(s)', rota: '/operacional',
+    titulo: 'Tempo médio Operacional (início da execução até o protocolo no órgão)',
+    formula: 'Data do protocolo menos início da execução.', inicio: 'Início', fim: 'Protocolo',
+  },
+  {
+    chave: 'licenca', cor: 'bg-emerald-500', unidade: 'projeto(s)', rota: '/acompanhamento',
+    titulo: 'Tempo médio até a Licença (protocolo no órgão até a emissão)',
+    formula: 'Data de Emissão informada na licença menos a data do protocolo. O dia do clique em "Licença Concedida" não entra na conta.',
+    inicio: 'Protocolo', fim: 'Emissão',
+  },
+  {
+    chave: 'pendencia', cor: 'bg-amber-500', unidade: 'pendência(s) respondida(s)', rota: '/acompanhamento',
+    titulo: 'Tempo médio de tratativa de pendência com o órgão',
+    formula: 'Dia em que todas as ações foram concluídas menos a data do pedido.', inicio: 'Pedido', fim: 'Entrega',
+  },
+]
+
 export default function BIPage() {
   const [dadosBi, setDadosBi]       = useState<any>(null)
   const [loading, setLoading]       = useState(true)
   const [atualizando, setAtualizando] = useState(false)
+  const [tempoAberto, setTempoAberto] = useState<string | null>(null)
 
   async function load() {
     setAtualizando(true)
@@ -157,47 +179,83 @@ export default function BIPage() {
           <p className="text-xs text-gray-400 mt-0.5">Quanto tempo cada etapa está levando, em média</p>
         </div>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-white rounded-2xl border border-gray-100 p-5">
-            <div className="w-1.5 h-8 bg-indigo-500 rounded-full mb-3" />
-            <p className="text-3xl font-bold text-gray-900">
-              {tempos.operacionalDias != null ? `${tempos.operacionalDias}` : '—'}
-              {tempos.operacionalDias != null && <span className="text-base font-medium text-gray-400"> dias</span>}
-            </p>
-            <p className="text-xs text-gray-400 mt-1">
-              Tempo médio Operacional (início da execução até o protocolo no órgão)
-            </p>
-            <p className="text-[11px] text-gray-300 mt-1">
-              {tempos.operacionalAmostra ?? 0} projeto(s) considerado(s)
-              {(tempos.operacionalEstimados ?? 0) > 0 && ` · ${tempos.operacionalEstimados} com início recuperado do histórico`}
-            </p>
-          </div>
-          <div className="bg-white rounded-2xl border border-gray-100 p-5">
-            <div className="w-1.5 h-8 bg-emerald-500 rounded-full mb-3" />
-            <p className="text-3xl font-bold text-gray-900">
-              {tempos.licencaDias != null ? `${tempos.licencaDias}` : '—'}
-              {tempos.licencaDias != null && <span className="text-base font-medium text-gray-400"> dias</span>}
-            </p>
-            <p className="text-xs text-gray-400 mt-1">
-              Tempo médio até a Licença (protocolo no órgão até a emissão)
-            </p>
-            <p className="text-[11px] text-gray-300 mt-1">
-              {tempos.licencaAmostra ?? 0} projeto(s) considerado(s)
-            </p>
-          </div>
-          <div className="bg-white rounded-2xl border border-gray-100 p-5">
-            <div className="w-1.5 h-8 bg-amber-500 rounded-full mb-3" />
-            <p className="text-3xl font-bold text-gray-900">
-              {tempos.pendenciaDias != null ? `${tempos.pendenciaDias}` : '—'}
-              {tempos.pendenciaDias != null && <span className="text-base font-medium text-gray-400"> dias</span>}
-            </p>
-            <p className="text-xs text-gray-400 mt-1">
-              Tempo médio de tratativa de pendência com o órgão
-            </p>
-            <p className="text-[11px] text-gray-300 mt-1">
-              {tempos.pendenciaAmostra ?? 0} pendência(s) respondida(s)
-            </p>
-          </div>
+          {TEMPOS.map(t => {
+            const r = tempos[t.chave] ?? {}
+            const aberto = tempoAberto === t.chave
+            const conferir = (r.considerados ?? []).filter((i: any) => i.avisos?.length).length
+            return (
+              <div key={t.chave} className={`bg-white rounded-2xl border p-5 ${aberto ? 'border-green-400' : 'border-gray-100'}`}>
+                <div className={`w-1.5 h-8 ${t.cor} rounded-full mb-3`} />
+                <p className="text-3xl font-bold text-gray-900">
+                  {r.media != null ? r.media.toLocaleString('pt-BR') : '—'}
+                  {r.media != null && <span className="text-base font-medium text-gray-400"> dias</span>}
+                </p>
+                <p className="text-xs text-gray-500 mt-1">{t.titulo}</p>
+                <p className="text-xs text-gray-500 mt-1">
+                  {r.amostra ?? 0} {t.unidade}
+                  {conferir > 0 && ` · ${conferir} para conferir`}
+                  {(r.descartados?.length ?? 0) > 0 && ` · ${r.descartados.length} fora da conta`}
+                </p>
+                <button
+                  onClick={() => setTempoAberto(aberto ? null : t.chave)}
+                  aria-expanded={aberto}
+                  className="mt-2 text-xs font-medium text-green-700 hover:underline"
+                >
+                  {aberto ? 'Fechar' : 'Ver de onde vem este número'}
+                </button>
+              </div>
+            )
+          })}
         </div>
+
+        {tempoAberto && (() => {
+          const t = TEMPOS.find(x => x.chave === tempoAberto)!
+          const r = tempos[t.chave] ?? {}
+          const linhas = [...(r.considerados ?? []), ...(r.descartados ?? [])]
+          return (
+            <div className="mt-4 bg-white rounded-2xl border border-gray-100 overflow-hidden">
+              <div className="px-5 py-3 border-b border-gray-100">
+                <p className="text-sm font-semibold text-gray-900">{t.titulo}</p>
+                <p className="text-xs text-gray-500 mt-0.5">{t.formula}</p>
+              </div>
+              {linhas.length === 0 ? (
+                <p className="px-5 py-6 text-sm text-gray-500">Nenhum registro ainda.</p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead className="bg-gray-50 text-xs text-gray-500 text-left">
+                      <tr>
+                        <th className="px-5 py-2 font-semibold">Projeto</th>
+                        <th className="px-3 py-2 font-semibold">{t.inicio}</th>
+                        <th className="px-3 py-2 font-semibold">{t.fim}</th>
+                        <th className="px-3 py-2 font-semibold text-right">Dias</th>
+                        <th className="px-5 py-2 font-semibold">Observação</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-gray-100">
+                      {linhas.map((i: any, n: number) => (
+                        <tr key={`${i.id}-${n}`} className={i.motivo ? 'text-gray-400' : 'text-gray-700'}>
+                          <td className="px-5 py-2.5">
+                            <Link href={`${t.rota}/${i.id}`} className="font-medium text-green-700 hover:underline">{i.codigo}</Link>
+                            <span className="block text-xs text-gray-500">{i.nome}</span>
+                          </td>
+                          <td className="px-3 py-2.5 whitespace-nowrap">{formatDate(i.inicio)}</td>
+                          <td className="px-3 py-2.5 whitespace-nowrap">{formatDate(i.fim)}</td>
+                          <td className="px-3 py-2.5 text-right font-semibold">{i.dias ?? '—'}</td>
+                          <td className="px-5 py-2.5 text-xs">
+                            {i.motivo
+                              ? <span className="text-gray-500">Fora da conta: {i.motivo.toLowerCase()}</span>
+                              : <span className="text-amber-700">{(i.avisos ?? []).join(' · ')}</span>}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          )
+        })()}
       </div>
 
       {/* Gráficos */}

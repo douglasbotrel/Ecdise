@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/prisma'
+import { ehDataPura } from '@/lib/indicadores'
 import { tipoPeloCaminhoSigla } from '@/lib/processosTipos'
 
 /**
@@ -14,7 +15,8 @@ export async function sincronizarProtocoloLegado(projetoId: string) {
   await prisma.projeto.update({
     where: { id: projetoId },
     data: {
-      protocoloData: primeiro?.data ?? null,
+      // Data estimada (protocolo antigo sem data) não vira data real: distorceria os tempos do BI
+      protocoloData: primeiro && ehDataPura(primeiro.data) ? primeiro.data : null,
       protocoloCodigoOrgao: primeiro?.codigoOrgao ?? null,
     },
   })

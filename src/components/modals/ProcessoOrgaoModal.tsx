@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
 import { X, Loader2, Pencil, Plus } from 'lucide-react'
+import { ehDataPura } from '@/lib/indicadores'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { TIPOS_PROCESSO, adivinharTipoProcesso, labelTipoProcesso } from '@/lib/processosTipos'
 
@@ -39,7 +40,7 @@ export default function ProcessoOrgaoModal({ projetoId, tarefaId, tarefaTitulo, 
   function preencher(p: any | null) {
     if (p) {
       setEditandoId(p.id)
-      setForm({ tipo: p.tipo, codigoOrgao: p.codigoOrgao, data: String(p.data).split('T')[0] })
+      setForm({ tipo: p.tipo, codigoOrgao: p.codigoOrgao, data: ehDataPura(p.data) ? String(p.data).split('T')[0] : '' })
     } else {
       setEditandoId('novo')
       setForm({ tipo: adivinharTipoProcesso(tarefaTitulo), codigoOrgao: '', data: hojeISO() })
@@ -158,7 +159,7 @@ export default function ProcessoOrgaoModal({ projetoId, tarefaId, tarefaTitulo, 
                       <span className="min-w-0">
                         <span className="block font-mono text-gray-900 truncate">{p.codigoOrgao}</span>
                         <span className="block text-xs text-gray-500">
-                          {labelTipoProcesso(p.tipo)} · {new Date(p.data).toLocaleDateString('pt-BR', { timeZone: 'UTC' })}
+                          {labelTipoProcesso(p.tipo)} · {ehDataPura(p.data) ? new Date(p.data).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : 'data não informada'}
                         </span>
                       </span>
                       <span className="flex items-center gap-1 text-xs text-green-700 font-medium flex-shrink-0">

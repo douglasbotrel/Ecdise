@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import SenhaRevelavel from '@/components/SenhaRevelavel'
 import { formatDate, hojeISO } from '@/lib/utils'
+import { ehDataPura } from '@/lib/indicadores'
 import { agruparPorProcesso, categoriaPendencia, textoPrazo, type CategoriaPendencia } from '@/lib/pendencias'
 import ExcluirProjetoButton from '@/components/ExcluirProjetoButton'
 
@@ -795,7 +796,9 @@ export default function AcompanhamentoDetalhe() {
                   <p className="text-sm font-semibold text-gray-900">{labelTipoProcesso(p.tipo)}</p>
                   <p className="font-mono text-sm text-gray-700 break-all">{p.codigoOrgao}</p>
                   <p className="text-xs text-gray-500 mt-0.5">
-                    Protocolado em {formatDate(p.data)} · há {Math.max(0, Math.floor((Date.now() - new Date(p.data).getTime()) / 86_400_000))} dias
+                    {ehDataPura(p.data)
+                      ? `Protocolado em ${formatDate(p.data)} · há ${Math.max(0, Math.floor((Date.now() - new Date(p.data).getTime()) / 86_400_000))} dias`
+                      : <span className="text-amber-700">Data do protocolo não informada: edite para corrigir</span>}
                   </p>
                 </div>
               ) : (

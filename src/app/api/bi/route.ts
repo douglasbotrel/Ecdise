@@ -3,7 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { exigirModulo } from '@/lib/permissoes'
 import {
   hojeDataPura, somarDias, resumoPagamentos, evolucaoFinanceira, recebidoPorForma,
-  servicosContratados as agruparServicos, mediaDias, inicioExecucao, diasEntre,
+  servicosContratados as agruparServicos, inicioExecucao, resumoTempo, ehDataPura, chaveDia,
 } from '@/lib/indicadores'
 import { buscarPagamentosKPI, kpisProjetos } from '@/lib/indicadoresDb'
 
@@ -67,11 +67,18 @@ export async function GET(request: NextRequest) {
     ])
 
     // ── Tempos médios (operacional, protocolo→licença, tratativa de pendência) ──
+    const identificacao = { id: true, codigo: true, imovelNome: true, cliente: { select: { nome: true } } }
+    const ident = (p: { id: string; codigo: string; imovelNome: string | null; cliente: { nome: string } }) =>
+      ({ id: p.id, codigo: p.codigo, nome: p.imovelNome || p.cliente.nome })
+    // Protocolo sem data informada ficou com um instante no lugar: não é data real, não entra na conta
+    const dataProtocolo = (d: Date | null) => (d && ehDataPura(d) ? d : null)
+
     const [projetosOperacional, projetosComLicenca, pendenciasResolvidas] = await Promise.all([
       // Do início da execução até o protocolo no órgão (início recuperado pelo histórico quando falta dataInicio)
       prisma.projeto.findMany({
         where: { protocoloData: { not: null }, excluido: false },
         select: {
+          ...identificacao,
           dataInicio: true, dataAprovacao: true, protocoloData: true,
           historico: {
             where: { campo: { in: ['etapaPipeline', 'statusOperacional'] } },
@@ -79,29 +86,45 @@ export async function GET(request: NextRequest) {
           },
         },
       }),
-      // Do protocolo até a emissão da licença
+      // Do protocolo até a Data de Emissão informada na licença (não é o dia do clique)
       prisma.projeto.findMany({
-        where: { protocoloData: { not: null }, licenca: { isNot: null }, excluido: false },
-        select: { protocoloData: true, licenca: { select: { dataEmissao: true } } },
+        where: { licenca: { isNot: null }, excluido: false },
+        select: {
+          ...identificacao,
+          protocoloData: true,
+          licenca: { select: { dataEmissao: true, criadoEm: true } },
+          processos: { select: { data: true, criadoEm: true }, orderBy: [{ data: 'asc' }, { criadoEm: 'asc' }] },
+        },
       }),
       // Da abertura da pendência até a entrega da resposta
       prisma.pendencia.findMany({
         where: { dataEntrega: { not: null }, projeto: { excluido: false } },
-        select: { data: true, dataEntrega: true },
+        select: { numeroPedido: true, data: true, dataEntrega: true, projeto: { select: identificacao } },
       }),
     ])
 
-    const paresOperacional = projetosOperacional
-      .map(p => ({ ...inicioExecucao(p, p.historico), fim: p.protocoloData! }))
-      .filter(p => p.data && diasEntre(p.data, p.fim) >= 0)
-    const tempoOperacional = mediaDias(paresOperacional.map(p => ({ inicio: p.data!, fim: p.fim })))
-    const operacionalEstimados = paresOperacional.filter(p => p.estimado).length
-    const tempoLicenca = mediaDias(
-      projetosComLicenca
-        .filter(p => p.licenca?.dataEmissao)
-        .map(p => ({ inicio: p.protocoloData!, fim: p.licenca!.dataEmissao }))
-    )
-    const tempoPendencia = mediaDias(pendenciasResolvidas.map(p => ({ inicio: p.data, fim: p.dataEntrega! })))
+    const tempoOperacional = resumoTempo(projetosOperacional.map(p => {
+      const inicio = inicioExecucao(p, p.historico)
+      return {
+        ...ident(p), inicio: inicio.data, fim: dataProtocolo(p.protocoloData),
+        avisos: inicio.estimado ? ['Início recuperado do histórico'] : [],
+      }
+    }), 'Sem data de início da execução', 'Protocolo sem data informada')
+
+    const tempoLicenca = resumoTempo(projetosComLicenca.map(p => {
+      const avisos: string[] = []
+      const proc = p.processos[0]
+      // Os formulários sugerem a data de hoje: iguais ao dia do cadastro podem não ter sido corrigidas
+      if (proc && chaveDia(proc.data) === chaveDia(proc.criadoEm)) avisos.push('Protocolo com a data do dia do cadastro')
+      if (chaveDia(p.licenca!.dataEmissao) === chaveDia(p.licenca!.criadoEm)) avisos.push('Emissão com a data do dia do cadastro')
+      if (p.processos.length > 1) avisos.push(`${p.processos.length} protocolos: conta a partir do mais antigo`)
+      return { ...ident(p), inicio: dataProtocolo(p.protocoloData), fim: p.licenca!.dataEmissao, avisos }
+    }), 'Protocolo sem data informada', 'Licença sem data de emissão')
+
+    const tempoPendencia = resumoTempo(pendenciasResolvidas.map(p => {
+      const i = ident(p.projeto)
+      return { ...i, nome: `${i.nome} · pedido ${p.numeroPedido}`, inicio: p.data, fim: p.dataEntrega }
+    }), 'Sem data do pedido', 'Sem data de entrega')
 
     return NextResponse.json({
       estatisticas: kpis.estatisticas,
@@ -117,15 +140,7 @@ export async function GET(request: NextRequest) {
         atrasadas:   pendenciasAtrasadas,
         respondidas: pendenciasRespondidas,
       },
-      tempos: {
-        operacionalDias:    tempoOperacional.media,
-        operacionalAmostra: tempoOperacional.amostra,
-        operacionalEstimados,
-        licencaDias:        tempoLicenca.media,
-        licencaAmostra:     tempoLicenca.amostra,
-        pendenciaDias:      tempoPendencia.media,
-        pendenciaAmostra:   tempoPendencia.amostra,
-      },
+      tempos: { operacional: tempoOperacional, licenca: tempoLicenca, pendencia: tempoPendencia },
     })
   } catch (error) {
     console.error('Erro na API BI:', error)
