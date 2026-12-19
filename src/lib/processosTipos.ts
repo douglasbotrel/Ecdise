@@ -2,7 +2,8 @@
 // Para incluir um tipo novo, acrescente uma linha aqui.
 
 export const TIPOS_PROCESSO = [
-  { valor: 'OUTORGA',       label: 'Outorga (recursos hídricos)' },
+  { valor: 'OUTORGA',       label: 'Outorga de uso da água' },
+  { valor: 'POCO',          label: 'Perfuração de poço' },
   { valor: 'FLORESTAL',     label: 'LUAR / Recursos florestais' },
   { valor: 'LICENCIAMENTO', label: 'Licenciamento (LAU / LAR)' },
   { valor: 'SUPRESSAO',     label: 'Supressão de vegetação' },
@@ -24,6 +25,7 @@ export function labelTipoProcesso(tipo: string | null | undefined): string {
 // Palpite do tipo a partir do título da tarefa ("[Outorga] Protocolo ...", "Protocolo LUAR"...)
 export function adivinharTipoProcesso(titulo: string | null | undefined): TipoProcesso {
   const t = (titulo || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()
+  if (/\bPOCOS?\b|PERFURA/.test(t)) return 'POCO'
   if (/OUTORGA|\bOSI\b|HIDRIC/.test(t)) return 'OUTORGA'
   if (/SUPRESS/.test(t)) return 'SUPRESSAO'
   if (/\bLUAR\b|\bLAUR\b|FLORESTAL/.test(t)) return 'FLORESTAL'
