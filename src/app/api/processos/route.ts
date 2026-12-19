@@ -1,15 +1,15 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
+import { responderErro } from '@/lib/erroApi'
 import { tipoProcessoValido } from '@/lib/processosTipos'
-import { garantirProcessoLegado, sincronizarProtocoloLegado } from '@/lib/processosServer'
+import { garantirProcessoLegado, sincronizarProtocoloLegado, vincularPendenciasSoltas } from '@/lib/processosServer'
 
 // GET /api/processos?projetoId=...  → processos do projeto (cria o processo dos projetos antigos na 1ª consulta)
 export async function GET(request: NextRequest) {
-  let admin = false
+  let user: Awaited<ReturnType<typeof getCurrentUser>> = null
   try {
-    const user = await getCurrentUser()
-    if (user?.role === 'ADMIN') admin = true
+    user = await getCurrentUser()
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
 
     const projetoId = new URL(request.url).searchParams.get('projetoId')
@@ -35,17 +35,15 @@ export async function GET(request: NextRequest) {
       projeto: { codigo: projeto.codigo, emAcompanhamento: projeto.emAcompanhamento },
     })
   } catch (error) {
-    console.error('[processos GET]', error)
-    return NextResponse.json({ error: 'Erro interno', ...(admin ? { detalhe: String((error as any)?.message || error).slice(0, 400) } : {}) }, { status: 500 })
+    return responderErro('[processos GET]', error, user)
   }
 }
 
 // POST /api/processos — registra um processo novo (ou, se a tarefa já gerou um, atualiza esse mesmo)
 export async function POST(request: NextRequest) {
-  let admin = false
+  let user: Awaited<ReturnType<typeof getCurrentUser>> = null
   try {
-    const user = await getCurrentUser()
-    if (user?.role === 'ADMIN') admin = true
+    user = await getCurrentUser()
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
 
     const body = await request.json()
@@ -59,8 +57,13 @@ export async function POST(request: NextRequest) {
     if (!codigoOrgao) return NextResponse.json({ error: 'Informe o código do processo no órgão' }, { status: 400 })
     if (!data || isNaN(data.getTime())) return NextResponse.json({ error: 'Informe a data do protocolo' }, { status: 400 })
 
-    const projeto = await prisma.projeto.findUnique({ where: { id: projetoId }, select: { id: true, codigo: true, excluido: true } })
+    const projeto = await prisma.projeto.findUnique({ where: { id: projetoId }, select: {
+      id: true, codigo: true, excluido: true, protocoloCodigoOrgao: true, protocoloData: true, caminhoSIGLA: true, criadoEm: true,
+    } })
     if (!projeto || projeto.excluido) return NextResponse.json({ error: 'Projeto não encontrado' }, { status: 404 })
+
+    // Protocolo antigo, gravado só no projeto, vira processo antes: senão o novo o sobrescreveria
+    await garantirProcessoLegado(projeto)
 
     // Mesma tarefa já gerou um processo (duplo clique / tarefa reaberta): edita aquele, não cria outro
     if (tarefaId) {
@@ -80,6 +83,9 @@ export async function POST(request: NextRequest) {
     const processo = await prisma.processoOrgao.create({
       data: { projetoId, tipo, codigoOrgao, data, tarefaId },
     })
+    if (await prisma.processoOrgao.count({ where: { projetoId } }) === 1) {
+      await vincularPendenciasSoltas(projetoId, processo.id)
+    }
     await sincronizarProtocoloLegado(projetoId)
 
     await prisma.log.create({
@@ -91,7 +97,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ processo }, { status: 201 })
   } catch (error) {
-    console.error('[processos POST]', error)
-    return NextResponse.json({ error: 'Erro interno', ...(admin ? { detalhe: String((error as any)?.message || error).slice(0, 400) } : {}) }, { status: 500 })
+    return responderErro('[processos POST]', error, user)
   }
 }

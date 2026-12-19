@@ -7,6 +7,7 @@ import {
   Calendar, Loader2, Users, TrendingUp, AlertTriangle, Landmark, GripVertical, Award
 } from 'lucide-react'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
+import { labelTipoProcesso } from '@/lib/processosTipos'
 import { detectarTarefaEspecial } from '@/lib/tarefaEspecial'
 import ProcessoOrgaoModal from '@/components/modals/ProcessoOrgaoModal'
 import { hojeISO, formatDataPura } from '@/lib/utils'
@@ -423,7 +424,9 @@ export default function TarefasSemanaPage() {
             <p className={`text-xs leading-tight ${concluida ? 'text-gray-400 line-through' : 'text-gray-800'} truncate`}>
               {item.titulo}
             </p>
-            <p className="text-[10px] text-gray-400 truncate">{item.projeto?.codigo}</p>
+            <p className="text-[10px] text-gray-400 truncate" title={item.processo?.codigoOrgao}>
+              {item.projeto?.codigo}{item.processo ? ` · ${item.processo.codigoOrgao}` : ''}
+            </p>
           </div>
           <button
             onClick={() => removerDaSemana(item.id)}
@@ -516,6 +519,11 @@ export default function TarefasSemanaPage() {
                         </span>
                       )}
                       <p className="text-sm text-gray-800 leading-snug break-words">{t.titulo}</p>
+                      {t.processo && (
+                        <p className="text-xs text-gray-400 break-words">
+                          {labelTipoProcesso(t.processo.tipo)} · <span className="font-mono">{t.processo.codigoOrgao}</span>
+                        </p>
+                      )}
                       {t.prazo && (
                         <p className={`text-xs flex items-center gap-1 ${urg.texto}`}>
                           {urg.texto === 'text-red-600' && <AlertTriangle className="w-3 h-3 flex-shrink-0" />}

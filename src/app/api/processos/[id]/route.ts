@@ -1,16 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
+import { responderErro } from '@/lib/erroApi'
 import { ROLES_DIRECAO } from '@/lib/pipeline'
 import { tipoProcessoValido } from '@/lib/processosTipos'
 import { sincronizarProtocoloLegado } from '@/lib/processosServer'
 
 // PATCH /api/processos/[id] — corrige tipo, código, data (ou vincula a tarefa de origem)
 export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
-  let admin = false
+  let user: Awaited<ReturnType<typeof getCurrentUser>> = null
   try {
-    const user = await getCurrentUser()
-    if (user?.role === 'ADMIN') admin = true
+    user = await getCurrentUser()
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
 
     const atual = await prisma.processoOrgao.findUnique({ where: { id: params.id }, include: { projeto: { select: { codigo: true } } } })
@@ -57,22 +57,28 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
 
     return NextResponse.json({ processo })
   } catch (error) {
-    console.error('[processos PATCH]', error)
-    return NextResponse.json({ error: 'Erro interno', ...(admin ? { detalhe: String((error as any)?.message || error).slice(0, 400) } : {}) }, { status: 500 })
+    return responderErro('[processos PATCH]', error, user)
   }
 }
 
 // DELETE /api/processos/[id] — só a direção (ADMIN / GESTOR_GERAL)
 export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
-  let admin = false
+  let user: Awaited<ReturnType<typeof getCurrentUser>> = null
   try {
-    const user = await getCurrentUser()
-    if (user?.role === 'ADMIN') admin = true
+    user = await getCurrentUser()
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
     if (!ROLES_DIRECAO.includes(user.role)) return NextResponse.json({ error: 'Apenas a direção pode remover um processo' }, { status: 403 })
 
     const atual = await prisma.processoOrgao.findUnique({ where: { id: params.id }, include: { projeto: { select: { codigo: true } } } })
     if (!atual) return NextResponse.json({ error: 'Processo não encontrado' }, { status: 404 })
+
+    // Sem isto as pendências ficariam órfãs, sem protocolo
+    const pendencias = await prisma.pendencia.count({ where: { processoId: atual.id } })
+    if (pendencias > 0) {
+      return NextResponse.json({
+        error: `Este protocolo tem ${pendencias} pendência(s). Mova-as para outro protocolo antes de remover.`,
+      }, { status: 409 })
+    }
 
     await prisma.processoOrgao.delete({ where: { id: params.id } })
     await sincronizarProtocoloLegado(atual.projetoId)
@@ -86,7 +92,6 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
 
     return NextResponse.json({ ok: true })
   } catch (error) {
-    console.error('[processos DELETE]', error)
-    return NextResponse.json({ error: 'Erro interno', ...(admin ? { detalhe: String((error as any)?.message || error).slice(0, 400) } : {}) }, { status: 500 })
+    return responderErro('[processos DELETE]', error, user)
   }
 }

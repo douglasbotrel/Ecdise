@@ -224,7 +224,7 @@ model Tarefa {
 // Processos protocolados no órgão (Outorga, LUAR, Licenciamento...). Um projeto pode ter vários.
 // Os campos projeto.protocoloData / protocoloCodigoOrgao continuam existindo e espelham o processo
 // MAIS ANTIGO (BI, robô do SIGLA e telas antigas dependem deles) — ver src/lib/processosServer.ts.
-// tipo: OUTORGA | FLORESTAL | LICENCIAMENTO | SUPRESSAO | OUTRO
+// tipo: OUTORGA | POCO | FLORESTAL | LICENCIAMENTO | SUPRESSAO | OUTRO
 // tarefaId: tarefa "Protocolo" que originou o processo (reabrir a tarefa edita ESTE processo, não cria outro)
 model ProcessoOrgao {
   id           String   @id @default(cuid())
@@ -236,7 +236,8 @@ model ProcessoOrgao {
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 
-  projeto Projeto @relation(fields: [projetoId], references: [id])
+  projeto    Projeto     @relation(fields: [projetoId], references: [id])
+  pendencias Pendencia[]
 
   @@unique([projetoId, codigoOrgao])
   @@index([projetoId])
@@ -246,6 +247,7 @@ model ProcessoOrgao {
 model Pendencia {
   id            String    @id @default(cuid())
   projetoId     String
+  processoId    String?   // protocolo a que o pedido pertence (null = registro antigo, ainda sem protocolo definido)
   numeroPedido  String
   data          DateTime
   prazoResposta DateTime
@@ -254,8 +256,11 @@ model Pendencia {
   criadoEm      DateTime  @default(now())
   atualizadoEm  DateTime  @updatedAt
 
-  projeto Projeto         @relation(fields: [projetoId], references: [id])
-  acoes   AcaoPendencia[]
+  projeto  Projeto         @relation(fields: [projetoId], references: [id])
+  processo ProcessoOrgao?  @relation(fields: [processoId], references: [id], onDelete: SetNull)
+  acoes    AcaoPendencia[]
+
+  @@index([processoId])
 
   @@map("pendencias")
 }

@@ -39,7 +39,10 @@ export async function GET() {
         credenciais: true,
         statusSIGLA: true,
         cliente: { select: { nome: true } },
-        pendencias: { where: { status: 'ABERTA' }, select: { id: true } },
+        pendencias: {
+          where: { status: 'ABERTA' },
+          select: { id: true, processo: { select: { codigoOrgao: true } } },
+        },
         logsSigla: {
           orderBy: { consultadoEm: 'desc' },
           take: 60,
@@ -101,7 +104,11 @@ export async function GET() {
         desatualizado: diasDesdeLeitura !== null && diasDesdeLeitura >= 3,
         ultimaTentativaEm: ultimaTentativa?.consultadoEm ?? null,
         ultimoErro: falhouDepois || situacao === 'ERRO' ? ultimaTentativa?.erro ?? null : null,
-        pendenciasAbertasRegistradas: p.pendencias.length,
+        // O robô lê só o protocolo mais antigo: pendência de outro protocolo não conta aqui,
+        // senão esconderia uma exigência ainda não registrada.
+        pendenciasAbertasRegistradas: p.pendencias.filter(
+          d => !d.processo || d.processo.codigoOrgao === p.protocoloCodigoOrgao,
+        ).length,
         temCredencial,
       }
     })

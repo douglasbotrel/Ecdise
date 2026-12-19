@@ -4,7 +4,9 @@ import { useState, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import Link from 'next/link'
-import { formatDataPura } from '@/lib/utils'
+import { formatDataPura, hojeISO } from '@/lib/utils'
+import { agruparPorProcesso, diasParaPrazo, textoPrazo } from '@/lib/pendencias'
+import { labelTipoProcesso } from '@/lib/processosTipos'
 import {
   Search, FileSearch, ChevronRight, MapPin, FileText,
   Award, AlertCircle, Upload, RefreshCw, Clock,
@@ -31,6 +33,7 @@ export default function AcompanhamentoPage() {
     try {
       const params = new URLSearchParams()
       params.set('emAcompanhamento', 'true')
+      params.set('limit', '500') // o padrão da API (50) cortava o quadro
       if (search) params.set('search', search)
       const res = await fetch(`/api/projetos?${params}`)
       if (!res.ok) throw new Error()
@@ -58,25 +61,9 @@ export default function AcompanhamentoPage() {
     return projeto.tipoServico
   }
 
-  function formatDataConsulta(dt: string | null) {
-    if (!dt) return null
-    const d = new Date(dt)
-    return d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })
-  }
-
   // ── Separação em colunas ──
-  const filtrar = (p: any) => {
-    if (!search) return true
-    const q = search.toLowerCase()
-    return (
-      p.codigo?.toLowerCase().includes(q) ||
-      p.cliente?.nome?.toLowerCase().includes(q) ||
-      p.imovelNome?.toLowerCase().includes(q) ||
-      p.municipio?.toLowerCase().includes(q)
-    )
-  }
-
-  const visiveis     = projetos.filter(filtrar)
+  // A busca já vem filtrada do servidor (inclui o nº de qualquer protocolo do projeto)
+  const visiveis     = projetos
   // Coluna 1 — processos com pendência aberta registrada
   const pendentes    = visiveis.filter(p => categorizarPendencia(p) === 'pendente')
   // Coluna 2 — sem pendência aberta, ainda sem licença emitida
@@ -89,22 +76,21 @@ export default function AcompanhamentoPage() {
   const semPend      = projetos.filter(p => categorizarPendencia(p) === 'ok' && !p.licenca).length
   const totalLicenc  = projetos.filter(p => !!p.licenca).length
 
-  // ── Resumo de pendências formais (Pendencia/AcaoPendencia) por projeto ──
+  const totalProtocolos = projetos.reduce((n, p) => n + (p.processos?.length || 0), 0)
+
+  // ── Pendências abertas, uma linha por protocolo ──
+  const hoje = hojeISO()
   const resumoPendencias = visiveis
-    .map((p: any) => {
-      const abertas = (p.pendencias || []).filter((pd: any) => pd.status === 'ABERTA')
-      if (abertas.length === 0) return null
-      const prazosValidos = abertas
-        .map((pd: any) => pd.prazoResposta ? new Date(pd.prazoResposta).getTime() : null)
-        .filter((t: number | null): t is number => t !== null && !isNaN(t))
-      const prazoMaisProximo = prazosValidos.length > 0 ? new Date(Math.min(...prazosValidos)) : null
-      const dias = prazoMaisProximo
-        ? Math.ceil((prazoMaisProximo.getTime() - new Date().setHours(0, 0, 0, 0)) / 86_400_000)
-        : null
-      return { projeto: p, quantidade: abertas.length, prazo: prazoMaisProximo, dias }
-    })
-    .filter((x: any): x is NonNullable<typeof x> => x !== null)
-    .sort((a: any, b: any) => (a.dias ?? 9999) - (b.dias ?? 9999))
+    .flatMap((p: any) => agruparPorProcesso<any, any>(p.processos || [], p.pendencias || [], hoje)
+      .filter(g => g.abertas.length > 0)
+      .map(g => ({
+        projeto: p,
+        processo: g.processo,
+        quantidade: g.abertas.length,
+        dias: g.dias,
+        prazo: g.abertas.find(pd => diasParaPrazo(pd.prazoResposta, hoje) === g.dias)?.prazoResposta ?? null,
+      })))
+    .sort((x, y) => (x.dias ?? 9999) - (y.dias ?? 9999))
 
   function corPrazo(dias: number | null) {
     if (dias === null) return 'text-gray-400'
@@ -112,13 +98,6 @@ export default function AcompanhamentoPage() {
     if (dias <= 3) return 'text-red-600 font-semibold'
     if (dias <= 7) return 'text-amber-600 font-semibold'
     return 'text-gray-600'
-  }
-
-  function textoPrazo(dias: number | null) {
-    if (dias === null) return '—'
-    if (dias < 0) return `Vencido há ${Math.abs(dias)}d`
-    if (dias === 0) return 'Vence hoje'
-    return `${dias} dia${dias > 1 ? 's' : ''}`
   }
 
   return (
@@ -155,7 +134,7 @@ export default function AcompanhamentoPage() {
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="bg-white rounded-xl border border-gray-100 p-4 text-center">
             <p className="text-2xl font-bold text-gray-900">{total}</p>
-            <p className="text-xs text-gray-500 mt-0.5">Total de processos</p>
+            <p className="text-xs text-gray-500 mt-0.5">Projetos · {totalProtocolos} protocolo{totalProtocolos === 1 ? '' : 's'}</p>
           </div>
           <div className="bg-red-50 rounded-xl border border-red-100 p-4 text-center">
             <p className="text-2xl font-bold text-red-600">{emExigencia}</p>
@@ -180,7 +159,7 @@ export default function AcompanhamentoPage() {
             type="text"
             value={search}
             onChange={e => setSearch(e.target.value)}
-            placeholder="Buscar por nome, código ou município..."
+            placeholder="Buscar por nome, código, município ou nº do protocolo..."
             className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 text-sm bg-white"
           />
         </div>
@@ -198,7 +177,7 @@ export default function AcompanhamentoPage() {
           <div className="px-4 py-3 border-b border-gray-100 flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 text-red-500" />
             <h2 className="text-sm font-semibold text-gray-900">
-              Pendências abertas ({resumoPendencias.length})
+              Protocolos com pendência aberta ({resumoPendencias.length})
             </h2>
           </div>
           <div className="overflow-x-auto">
@@ -207,22 +186,31 @@ export default function AcompanhamentoPage() {
                 <tr>
                   <th className="text-left text-xs font-semibold text-gray-500 px-4 py-2">Cliente</th>
                   <th className="text-left text-xs font-semibold text-gray-500 px-4 py-2">Fazenda</th>
-                  <th className="text-left text-xs font-semibold text-gray-500 px-4 py-2">Processo</th>
+                  <th className="text-left text-xs font-semibold text-gray-500 px-4 py-2">Protocolo</th>
                   <th className="text-center text-xs font-semibold text-gray-500 px-4 py-2">Qtd.</th>
                   <th className="text-left text-xs font-semibold text-gray-500 px-4 py-2">Prazo</th>
                   <th className="text-left text-xs font-semibold text-gray-500 px-4 py-2">Dias p/ vencer</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-50">
-                {resumoPendencias.map(({ projeto: p, quantidade, prazo, dias }: any) => (
+                {resumoPendencias.map(({ projeto: p, processo, quantidade, prazo, dias }: any) => (
                   <tr
-                    key={p.id}
+                    key={`${p.id}-${processo?.id || 'sem'}`}
                     onClick={() => router.push(`/acompanhamento/${p.id}`)}
                     className="hover:bg-gray-50 cursor-pointer transition-colors"
                   >
                     <td className="px-4 py-2.5 text-sm font-medium text-gray-900">{p.cliente?.nome || '—'}</td>
                     <td className="px-4 py-2.5 text-sm text-gray-600">{p.imovelNome || '—'}</td>
-                    <td className="px-4 py-2.5 text-sm font-mono text-gray-600">{p.protocoloCodigoOrgao || p.codigo}</td>
+                    <td className="px-4 py-2.5 text-sm text-gray-600">
+                      {processo ? (
+                        <>
+                          <span className="block font-mono">{processo.codigoOrgao}</span>
+                          <span className="block text-xs text-gray-500">{labelTipoProcesso(processo.tipo)}</span>
+                        </>
+                      ) : (
+                        <span className="text-amber-700">{p.codigo} · protocolo não definido</span>
+                      )}
+                    </td>
                     <td className="px-4 py-2.5 text-center">
                       <span className="inline-flex items-center justify-center w-6 h-6 bg-red-100 text-red-700 text-xs font-bold rounded-full">
                         {quantidade}
@@ -273,7 +261,7 @@ export default function AcompanhamentoPage() {
               </div>
             ) : (
               pendentes.map(projeto => (
-                <ProjetoCard key={projeto.id} projeto={projeto} servicoPrestado={servicoPrestado} formatDataConsulta={formatDataConsulta} />
+                <ProjetoCard key={projeto.id} projeto={projeto} servicoPrestado={servicoPrestado} />
               ))
             )}
           </div>
@@ -295,7 +283,7 @@ export default function AcompanhamentoPage() {
               </div>
             ) : (
               statusOk.map(projeto => (
-                <ProjetoCard key={projeto.id} projeto={projeto} servicoPrestado={servicoPrestado} formatDataConsulta={formatDataConsulta} />
+                <ProjetoCard key={projeto.id} projeto={projeto} servicoPrestado={servicoPrestado} />
               ))
             )}
           </div>
@@ -317,7 +305,7 @@ export default function AcompanhamentoPage() {
               </div>
             ) : (
               licenciados.map(projeto => (
-                <ProjetoCard key={projeto.id} projeto={projeto} servicoPrestado={servicoPrestado} formatDataConsulta={formatDataConsulta} />
+                <ProjetoCard key={projeto.id} projeto={projeto} servicoPrestado={servicoPrestado} />
               ))
             )}
           </div>
@@ -329,12 +317,13 @@ export default function AcompanhamentoPage() {
 }
 
 // ── Card de projeto ───────────────────────────────────────────
-function ProjetoCard({ projeto, servicoPrestado, formatDataConsulta }: {
+function ProjetoCard({ projeto, servicoPrestado }: {
   projeto: any
   servicoPrestado: (p: any) => string
-  formatDataConsulta: (dt: string | null) => string | null
 }) {
   const licenciado   = !!projeto.licenca
+  const grupos = agruparPorProcesso<any, any>(projeto.processos || [], projeto.pendencias || [], hojeISO())
+  const variosProtocolos = (projeto.processos?.length || 0) > 1
   const pendenciasAbertas = (projeto.pendencias || []).filter((p: any) => p.status === 'ABERTA')
   const pendencias   = pendenciasAbertas.length
   const categoria: PendenciaCategoria = pendencias > 0 ? 'pendente' : 'ok'
@@ -401,11 +390,35 @@ function ProjetoCard({ projeto, servicoPrestado, formatDataConsulta }: {
             <p className="text-xs font-semibold">{labels[categoria]}</p>
             {pendenciaMaisUrgente && (
               <p className="text-xs opacity-75 truncate mt-0.5">
-                Nº {pendenciaMaisUrgente.numeroPedido} · prazo {formatDataConsulta(pendenciaMaisUrgente.prazoResposta)?.split(' ')[0]}
+                Nº {pendenciaMaisUrgente.numeroPedido} · prazo {formatDataPura(pendenciaMaisUrgente.prazoResposta)}
               </p>
             )}
           </div>
         </div>
+
+        {/* Vários protocolos: situação de cada um, sem precisar abrir o projeto */}
+        {variosProtocolos && (
+          <ul className="divide-y divide-gray-100 border border-gray-100 rounded-lg">
+            {grupos.map(({ processo, abertas, dias }) => (
+              <li key={processo?.id || 'sem'} className="px-3 py-2 flex items-start justify-between gap-2 text-xs">
+                <span className="min-w-0">
+                  <span className="block font-medium text-gray-700">{processo ? labelTipoProcesso(processo.tipo) : 'Sem protocolo definido'}</span>
+                  {processo && <span className="block font-mono text-gray-500 break-all">{processo.codigoOrgao}</span>}
+                </span>
+                <span className={`flex-shrink-0 text-right font-semibold ${
+                  abertas.length === 0 ? 'text-green-700' : dias !== null && dias < 0 ? 'text-red-700' : 'text-amber-700'
+                }`}>
+                  {abertas.length === 0 ? 'Sem pendência' : (
+                    <>
+                      <span className="block">{abertas.length} aberta{abertas.length > 1 ? 's' : ''}</span>
+                      <span className="block font-normal">{textoPrazo(dias)}</span>
+                    </>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
 
         {/* Info secundária */}
         <div className="space-y-1">
@@ -415,7 +428,7 @@ function ProjetoCard({ projeto, servicoPrestado, formatDataConsulta }: {
               <span>{[projeto.municipio, projeto.estado].filter(Boolean).join(' / ')}</span>
             </div>
           )}
-          {projeto.protocoloCodigoOrgao && (
+          {!variosProtocolos && projeto.protocoloCodigoOrgao && (
             <div className="flex items-center gap-2 text-xs text-gray-500">
               <FileText className="w-3.5 h-3.5 text-gray-300 flex-shrink-0" />
               <span className="font-mono">Nº {projeto.protocoloCodigoOrgao}</span>

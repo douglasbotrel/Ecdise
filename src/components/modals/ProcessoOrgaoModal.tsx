@@ -29,6 +29,7 @@ function hojeISO() {
 export default function ProcessoOrgaoModal({ projetoId, tarefaId, tarefaTitulo, processoId, onClose, onSaved }: Props) {
   useLockBodyScroll(true)
   const [carregando, setCarregando] = useState(true)
+  const [erro, setErro] = useState<string | null>(null)
   const [processos, setProcessos] = useState<any[]>([])
   const [projeto, setProjeto] = useState<{ codigo: string; emAcompanhamento: boolean } | null>(null)
   const [editandoId, setEditandoId] = useState<string>('novo')
@@ -64,7 +65,7 @@ export default function ProcessoOrgaoModal({ projetoId, tarefaId, tarefaTitulo, 
           : tarefaId ? lista.find(p => p.tarefaId === tarefaId) : null
         preencher(alvo || null)
       })
-      .catch((e: any) => toast.error(`${e?.message || 'Erro ao carregar os processos'}`, { duration: 20000 }))
+      .catch((e: any) => vivo && setErro(e?.message || 'Erro ao carregar os protocolos'))
       .finally(() => vivo && setCarregando(false))
     return () => { vivo = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -93,7 +94,7 @@ export default function ProcessoOrgaoModal({ projetoId, tarefaId, tarefaTitulo, 
       })
       if (!res.ok) {
         const d = await res.json().catch(() => ({}))
-        toast.error(d.error || 'Erro ao salvar o processo')
+        toast.error([d.error || 'Erro ao salvar o processo', d.detalhe].filter(Boolean).join(' — '), { duration: 15000 })
         return
       }
 
@@ -136,6 +137,9 @@ export default function ProcessoOrgaoModal({ projetoId, tarefaId, tarefaTitulo, 
 
         {carregando ? (
           <div className="py-12 flex justify-center"><Loader2 className="w-6 h-6 animate-spin text-green-600" /></div>
+        ) : erro ? (
+          // Sem a lista não dá para saber se já há protocolo: salvar às cegas poderia duplicar
+          <p className="mx-5 my-4 text-sm text-red-700 bg-red-50 rounded-lg px-3 py-2 break-words">{erro}</p>
         ) : (
           <div className="px-5 py-4 space-y-4">
             {processos.length > 0 && (
@@ -227,14 +231,14 @@ export default function ProcessoOrgaoModal({ projetoId, tarefaId, tarefaTitulo, 
         <div className="px-5 pb-5 flex gap-2 sticky bottom-0 bg-white pt-2">
           <button
             onClick={salvar}
-            disabled={salvando || carregando}
+            disabled={salvando || carregando || !!erro}
             className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded-xl text-sm font-semibold transition-colors"
           >
             {salvando ? <Loader2 className="w-4 h-4 animate-spin" /> : '💾'}
             {editando ? 'Salvar alterações' : projeto?.emAcompanhamento ? 'Registrar processo' : 'Salvar e Acompanhar'}
           </button>
           <button onClick={onClose} className="px-5 py-2.5 border border-gray-200 text-gray-600 hover:bg-gray-50 rounded-xl text-sm font-medium">
-            Pular
+            {tarefaId ? 'Pular' : 'Cancelar'}
           </button>
         </div>
       </div>

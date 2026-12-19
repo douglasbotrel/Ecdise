@@ -43,6 +43,7 @@ export async function GET(request: NextRequest) {
             include: {
               pendencia: {
                 include: {
+                  processo: { select: { codigoOrgao: true, tipo: true } },
                   projeto: { select: { id: true, codigo: true, imovelNome: true, municipio: true, estado: true } },
                 },
               },
@@ -76,6 +77,7 @@ export async function GET(request: NextRequest) {
         include: {
           pendencia: {
             include: {
+              processo: { select: { codigoOrgao: true, tipo: true } },
               projeto: { select: { id: true, codigo: true, imovelNome: true, municipio: true, estado: true } },
             },
           },
@@ -119,6 +121,7 @@ export async function GET(request: NextRequest) {
         titulo: a.descricao,
         prazo: a.pendencia.prazoResposta,
         numeroPedido: a.pendencia.numeroPedido,
+        processo: a.pendencia.processo,
         projeto: a.pendencia.projeto,
       }))
 
@@ -156,6 +159,7 @@ export async function GET(request: NextRequest) {
             diaSemana: p.diaSemana,
             titulo: p.acaoPendencia.descricao,
             numeroPedido: p.acaoPendencia.pendencia.numeroPedido,
+            processo: p.acaoPendencia.pendencia.processo,
             projeto: p.acaoPendencia.pendencia.projeto,
             concluida: p.acaoPendencia.concluida,
           }

@@ -83,7 +83,11 @@ export async function GET(request: NextRequest) {
           analistaRapido: { select: { id: true, nome: true } },
           contrato: { select: { id: true, codigo: true, statusContrato: true, valorTotal: true, valorRestante: true } },
           licenca: { select: { id: true, numero: true, dataEmissao: true, dataValidade: true } },
-          pendencias: { select: { id: true, status: true, prazoResposta: true, numeroPedido: true, data: true } },
+          pendencias: { select: { id: true, status: true, prazoResposta: true, numeroPedido: true, data: true, processoId: true } },
+          processos: {
+            select: { id: true, tipo: true, codigoOrgao: true, data: true },
+            orderBy: [{ data: 'asc' }, { criadoEm: 'asc' }],
+          },
           _count: { select: { tarefas: true, vistorias: true, documentos: true } },
         },
         orderBy: { criadoEm: 'desc' },

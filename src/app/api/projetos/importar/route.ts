@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { gravarCredenciais } from '@/lib/credenciais'
+import { adivinharTipoProcesso } from '@/lib/processosTipos'
 
 /**
  * POST /api/projetos/importar
@@ -86,6 +87,14 @@ export async function POST(req: NextRequest) {
         estado:               estado?.trim() || null,
         protocoloCodigoOrgao: protocoloCodigoOrgao.trim(),
         protocoloData:        protocoloData ? new Date(protocoloData) : null,
+        // O mesmo protocolo como processo: é ele que recebe as pendências no Acompanhamento
+        processos: {
+          create: {
+            tipo:        adivinharTipoProcesso(tipoServico),
+            codigoOrgao: protocoloCodigoOrgao.trim(),
+            data:        protocoloData ? new Date(protocoloData) : new Date(),
+          },
+        },
         credenciais,
         emAcompanhamento:     true,
         // Pipeline: trabalho de campo já concluído fora do app — aguarda licença do órgão

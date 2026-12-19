@@ -36,7 +36,7 @@ export async function garantirProcessoLegado(projeto: {
   const qtd = await prisma.processoOrgao.count({ where: { projetoId: projeto.id } })
   if (qtd > 0) return
   try {
-    await prisma.processoOrgao.create({
+    const processo = await prisma.processoOrgao.create({
       data: {
         projetoId: projeto.id,
         tipo: tipoPeloCaminhoSigla(projeto.caminhoSIGLA),
@@ -44,7 +44,35 @@ export async function garantirProcessoLegado(projeto: {
         data: projeto.protocoloData ?? projeto.criadoEm,
       },
     })
-  } catch {
-    // corrida com outra consulta: o processo já foi criado
+    await vincularPendenciasSoltas(projeto.id, processo.id)
+  } catch (error) {
+    // Corrida com outra consulta: o processo já foi criado. Qualquer outro erro precisa aparecer.
+    if ((error as any)?.code !== 'P2002') throw error
   }
+}
+
+/**
+ * Chamar quando o projeto ganha o PRIMEIRO protocolo: as pendências registradas antes dele
+ * só podem ser desse protocolo.
+ */
+export async function vincularPendenciasSoltas(projetoId: string, processoId: string) {
+  await prisma.pendencia.updateMany({ where: { projetoId, processoId: null }, data: { processoId } })
+}
+
+/**
+ * Descobre a que protocolo a pendência pertence. Com um só protocolo, usa ele; com vários,
+ * exige a escolha (senão a pendência ficaria sem dono na tela de Acompanhamento).
+ */
+export async function resolverProcessoDaPendencia(
+  projetoId: string,
+  processoId: string | null | undefined,
+): Promise<{ processoId: string | null } | { erro: string }> {
+  const processos = await prisma.processoOrgao.findMany({ where: { projetoId }, select: { id: true } })
+  if (processoId) {
+    return processos.some(p => p.id === processoId)
+      ? { processoId }
+      : { erro: 'O protocolo escolhido não pertence a este projeto' }
+  }
+  if (processos.length > 1) return { erro: 'Este projeto tem mais de um protocolo: escolha a qual a pendência pertence' }
+  return { processoId: processos[0]?.id ?? null }
 }

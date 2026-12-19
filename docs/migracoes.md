@@ -1,11 +1,20 @@
 # Migrações do banco (Prisma)
 
-O build **não altera mais o banco**. Antes ele rodava `prisma db push --accept-data-loss`,
+O build **não roda mais `db push`**. Antes ele rodava `prisma db push --accept-data-loss`,
 que podia apagar colunas e dados de todos os clientes a cada push na `main`.
 
-Agora as mudanças de schema viram arquivos em `prisma/migrations/` e são aplicadas
-de forma explícita com `npm run db:deploy` (`prisma migrate deploy`), que só aplica
-migrações novas e nunca descarta dados sem que isso esteja escrito no SQL.
+Agora as mudanças de schema viram arquivos em `prisma/migrations/` e são aplicadas com
+`prisma migrate deploy`, que só aplica migrações novas e nunca descarta dados sem que
+isso esteja escrito no SQL.
+
+No deploy de **produção** da Vercel isso é automático (`scripts/migrar-no-deploy.mjs`,
+chamado pelo `npm run build`): primeiro migra o banco, depois publica o código. Se a
+migração falhar, o deploy falha e a versão anterior continua no ar. Builds locais e de
+Preview não tocam no banco.
+
+> Mudou o `schema.prisma`? O commit **precisa** ter uma pasta nova em `prisma/migrations/`.
+> `db push` na sua máquina só altera o banco do seu `.env`, nunca o de produção. Foi o que
+> causou o erro dos protocolos em 19/12/2026.
 
 ## Uma única vez por banco existente (baseline)
 
@@ -38,5 +47,5 @@ Cria todas as tabelas a partir das migrações.
 1. Altere `prisma/schema.prisma`.
 2. Em um banco de desenvolvimento (nunca de cliente): `npm run db:migrate -- --name descricao`.
 3. Revise o SQL gerado e faça commit da pasta `prisma/migrations/<data>_descricao`.
-4. Para cada cliente, faça backup e rode `npm run db:deploy` com a `DATABASE_URL` dele,
-   começando pela homologação/demo.
+4. Faça backup. O deploy de produção de cada cliente aplica a migração sozinho. Para aplicar à
+   mão (ou antes, na homologação/demo): `npm run db:deploy` com a `DATABASE_URL` dele.

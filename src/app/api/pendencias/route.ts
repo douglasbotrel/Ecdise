@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
+import { responderErro } from '@/lib/erroApi'
+import { resolverProcessoDaPendencia } from '@/lib/processosServer'
+import { formatDataPura } from '@/lib/utils'
 
 // GET /api/pendencias?projetoId=...
 export async function GET(request: NextRequest) {
@@ -17,6 +20,7 @@ export async function GET(request: NextRequest) {
     const pendencias = await prisma.pendencia.findMany({
       where,
       include: {
+        processo: { select: { id: true, tipo: true, codigoOrgao: true } },
         acoes: {
           orderBy: { criadoEm: 'asc' },
           include: { responsavel: { select: { id: true, nome: true } } }
@@ -34,12 +38,13 @@ export async function GET(request: NextRequest) {
 
 // POST /api/pendencias — cria uma nova pendência com sua lista de ações
 export async function POST(request: NextRequest) {
+  let user: Awaited<ReturnType<typeof getCurrentUser>> = null
   try {
-    const user = await getCurrentUser()
+    user = await getCurrentUser()
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
 
     const body = await request.json()
-    const { projetoId, numeroPedido, data, prazoResposta, acoes } = body
+    const { projetoId, processoId, numeroPedido, data, prazoResposta, acoes } = body
 
     if (!projetoId || !numeroPedido || !data || !prazoResposta) {
       return NextResponse.json(
@@ -59,9 +64,13 @@ export async function POST(request: NextRequest) {
     const projeto = await prisma.projeto.findUnique({ where: { id: projetoId } })
     if (!projeto) return NextResponse.json({ error: 'Projeto não encontrado' }, { status: 404 })
 
+    const destino = await resolverProcessoDaPendencia(projetoId, processoId)
+    if ('erro' in destino) return NextResponse.json({ error: destino.erro }, { status: 400 })
+
     const pendencia = await prisma.pendencia.create({
       data: {
         projetoId,
+        processoId: destino.processoId,
         numeroPedido,
         data: new Date(data),
         prazoResposta: new Date(prazoResposta),
@@ -74,6 +83,7 @@ export async function POST(request: NextRequest) {
         },
       },
       include: {
+        processo: { select: { id: true, tipo: true, codigoOrgao: true } },
         acoes: { include: { responsavel: { select: { id: true, nome: true } } } }
       },
     })
@@ -87,7 +97,7 @@ export async function POST(request: NextRequest) {
         data: responsavelIds.map(uid => ({
           usuarioId: uid,
           titulo: '📌 Nova pendência no processo',
-          mensagem: `Projeto ${projeto.codigo} — ${projeto.imovelNome || projeto.tipoServico}: pedido ${numeroPedido}. Prazo de resposta: ${new Date(prazoResposta).toLocaleDateString('pt-BR')}.`,
+          mensagem: `Projeto ${projeto.codigo} — ${projeto.imovelNome || projeto.tipoServico}: pedido ${numeroPedido}${pendencia.processo ? ` (protocolo ${pendencia.processo.codigoOrgao})` : ''}. Prazo de resposta: ${formatDataPura(prazoResposta)}.`,
           tipo: 'info',
           link: `/acompanhamento/${projetoId}`,
         })),
@@ -100,13 +110,45 @@ export async function POST(request: NextRequest) {
         acao: 'CRIAR_PENDENCIA',
         entidade: 'Pendencia',
         entidadeId: pendencia.id,
-        detalhes: `Pedido ${numeroPedido} criado no projeto ${projeto.codigo}`,
+        detalhes: `Pedido ${numeroPedido} criado no projeto ${projeto.codigo}${pendencia.processo ? `, protocolo ${pendencia.processo.codigoOrgao}` : ''}`,
       },
     }).catch(() => {})
 
     return NextResponse.json({ pendencia }, { status: 201 })
   } catch (error) {
-    console.error('Erro ao criar pendência:', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('Erro ao criar pendência:', error, user)
+  }
+}
+
+// PATCH /api/pendencias — { id, processoId }: liga a pendência a outro protocolo do mesmo projeto
+export async function PATCH(request: NextRequest) {
+  let user: Awaited<ReturnType<typeof getCurrentUser>> = null
+  try {
+    user = await getCurrentUser()
+    if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
+
+    const { id, processoId } = await request.json()
+    if (!id || !processoId) return NextResponse.json({ error: 'Informe a pendência e o protocolo' }, { status: 400 })
+
+    const atual = await prisma.pendencia.findUnique({ where: { id: String(id) } })
+    if (!atual) return NextResponse.json({ error: 'Pendência não encontrada' }, { status: 404 })
+
+    const destino = await resolverProcessoDaPendencia(atual.projetoId, String(processoId))
+    if ('erro' in destino) return NextResponse.json({ error: destino.erro }, { status: 400 })
+
+    const pendencia = await prisma.pendencia.update({
+      where: { id: atual.id },
+      data: { processoId: destino.processoId },
+      include: { processo: { select: { codigoOrgao: true } } },
+    })
+    await prisma.log.create({
+      data: {
+        usuarioId: user.id, acao: 'MOVER_PENDENCIA', entidade: 'Pendencia', entidadeId: atual.id,
+        detalhes: `Pedido ${atual.numeroPedido} ligado ao protocolo ${pendencia.processo?.codigoOrgao}`,
+      },
+    }).catch(() => {})
+    return NextResponse.json({ pendencia })
+  } catch (error) {
+    return responderErro('Erro ao mover pendência:', error, user)
   }
 }

@@ -45,7 +45,7 @@ Gere `JWT_SECRET` e `NEXTAUTH_SECRET` novos para cada cliente — nunca reaprove
 
 ## Passo 4 — Primeiro deploy
 
-Antes do primeiro deploy, crie as tabelas no banco novo rodando, na sua máquina e com a `DATABASE_URL` do cliente, `npx prisma migrate deploy` (veja `docs/migracoes.md`). O build (`prisma generate && next build`) não altera mais o banco. Depois dispare o deploy e acompanhe o log.
+Antes do primeiro deploy, crie as tabelas no banco novo rodando, na sua máquina e com a `DATABASE_URL` do cliente, `npx prisma migrate deploy` (veja `docs/migracoes.md`). Os deploys seguintes de produção aplicam as migrações novas sozinhos. Depois dispare o deploy e acompanhe o log.
 
 ## Passo 5 — Criar o primeiro usuário (bootstrap)
 
