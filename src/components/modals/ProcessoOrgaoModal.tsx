@@ -50,7 +50,7 @@ export default function ProcessoOrgaoModal({ projetoId, tarefaId, tarefaTitulo, 
     fetch(`/api/processos?projetoId=${projetoId}`)
       .then(async r => {
         const d = await r.json().catch(() => ({}))
-        if (!r.ok) throw new Error(d.error || 'Erro ao carregar os processos do projeto')
+        if (!r.ok) throw new Error([d.error || 'Erro ao carregar os processos do projeto', d.detalhe].filter(Boolean).join(' — '))
         return d
       })
       .then(d => {
@@ -64,7 +64,7 @@ export default function ProcessoOrgaoModal({ projetoId, tarefaId, tarefaTitulo, 
           : tarefaId ? lista.find(p => p.tarefaId === tarefaId) : null
         preencher(alvo || null)
       })
-      .catch((e: any) => toast.error(`${e?.message || 'Erro ao carregar os processos'} — não foi possível ler os processos deste projeto (confira se o banco foi atualizado e o sistema reiniciado)`))
+      .catch((e: any) => toast.error(`${e?.message || 'Erro ao carregar os processos'}`, { duration: 20000 }))
       .finally(() => vivo && setCarregando(false))
     return () => { vivo = false }
     // eslint-disable-next-line react-hooks/exhaustive-deps

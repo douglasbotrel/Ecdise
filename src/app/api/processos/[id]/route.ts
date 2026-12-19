@@ -7,8 +7,10 @@ import { sincronizarProtocoloLegado } from '@/lib/processosServer'
 
 // PATCH /api/processos/[id] — corrige tipo, código, data (ou vincula a tarefa de origem)
 export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
+  let admin = false
   try {
     const user = await getCurrentUser()
+    if (user?.role === 'ADMIN') admin = true
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
 
     const atual = await prisma.processoOrgao.findUnique({ where: { id: params.id }, include: { projeto: { select: { codigo: true } } } })
@@ -56,14 +58,16 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     return NextResponse.json({ processo })
   } catch (error) {
     console.error('[processos PATCH]', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return NextResponse.json({ error: 'Erro interno', ...(admin ? { detalhe: String((error as any)?.message || error).slice(0, 400) } : {}) }, { status: 500 })
   }
 }
 
 // DELETE /api/processos/[id] — só a direção (ADMIN / GESTOR_GERAL)
 export async function DELETE(request: NextRequest, { params }: { params: { id: string } }) {
+  let admin = false
   try {
     const user = await getCurrentUser()
+    if (user?.role === 'ADMIN') admin = true
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
     if (!ROLES_DIRECAO.includes(user.role)) return NextResponse.json({ error: 'Apenas a direção pode remover um processo' }, { status: 403 })
 
@@ -83,6 +87,6 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
     return NextResponse.json({ ok: true })
   } catch (error) {
     console.error('[processos DELETE]', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return NextResponse.json({ error: 'Erro interno', ...(admin ? { detalhe: String((error as any)?.message || error).slice(0, 400) } : {}) }, { status: 500 })
   }
 }

@@ -6,8 +6,10 @@ import { garantirProcessoLegado, sincronizarProtocoloLegado } from '@/lib/proces
 
 // GET /api/processos?projetoId=...  → processos do projeto (cria o processo dos projetos antigos na 1ª consulta)
 export async function GET(request: NextRequest) {
+  let admin = false
   try {
     const user = await getCurrentUser()
+    if (user?.role === 'ADMIN') admin = true
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
 
     const projetoId = new URL(request.url).searchParams.get('projetoId')
@@ -34,14 +36,16 @@ export async function GET(request: NextRequest) {
     })
   } catch (error) {
     console.error('[processos GET]', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return NextResponse.json({ error: 'Erro interno', ...(admin ? { detalhe: String((error as any)?.message || error).slice(0, 400) } : {}) }, { status: 500 })
   }
 }
 
 // POST /api/processos — registra um processo novo (ou, se a tarefa já gerou um, atualiza esse mesmo)
 export async function POST(request: NextRequest) {
+  let admin = false
   try {
     const user = await getCurrentUser()
+    if (user?.role === 'ADMIN') admin = true
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
 
     const body = await request.json()
@@ -88,6 +92,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ processo }, { status: 201 })
   } catch (error) {
     console.error('[processos POST]', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return NextResponse.json({ error: 'Erro interno', ...(admin ? { detalhe: String((error as any)?.message || error).slice(0, 400) } : {}) }, { status: 500 })
   }
 }
