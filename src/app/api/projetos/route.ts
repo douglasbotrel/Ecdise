@@ -51,6 +51,7 @@ export async function GET(request: NextRequest) {
           { imovelNome: termo },
           { municipio: termo },
           { protocoloCodigoOrgao: termo },
+          { processos: { some: { codigoOrgao: termo } } },
           { cliente: { nome: termo } },
           { cliente: { cpfCnpj: termo } },
         ],

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { detectarTarefaEspecial } from '@/lib/tarefaEspecial'
+import ProcessoOrgaoModal from '@/components/modals/ProcessoOrgaoModal'
 import { hojeISO, formatDataPura } from '@/lib/utils'
 
 const ROLES_GESTAO = ['ADMIN', 'GESTOR_GERAL', 'GESTOR_OPERACIONAL', 'GESTOR_ADMINISTRATIVO', 'SUPERVISOR']
@@ -79,11 +80,12 @@ export default function TarefasSemanaPage() {
   // Sem isso aqui, concluir essas tarefas por "Tarefas da Semana" marcava a
   // tarefa como feita mas nunca coletava os dados nem avançava o projeto
   // para Acompanhamento de Processos.
-  const [modalEspecial, setModalEspecial] = useState<{ tipo: 'SIGLA' | 'CTF' | 'PROTOCOLO' | 'LICENCA'; projetoId: string; projetoCodigo: string } | null>(null)
+  // Protocolo tem popup próprio (um projeto pode ter vários processos: Outorga, LUAR...)
+  const [modalProcesso, setModalProcesso] = useState<{ projetoId: string; tarefaId: string; titulo: string } | null>(null)
+  const [modalEspecial, setModalEspecial] = useState<{ tipo: 'SIGLA' | 'CTF' | 'LICENCA'; projetoId: string; projetoCodigo: string } | null>(null)
   const [carregandoEspecial, setCarregandoEspecial] = useState(false)
   const [salvandoEspecial, setSalvandoEspecial] = useState(false)
   const [credForm, setCredForm] = useState({ login: '', senha: '' })
-  const [protocoloForm, setProtocoloForm] = useState({ data: '', codigoOrgao: '' })
   const [licencaForm, setLicencaForm] = useState({
     numero: '', dataEmissao: '', dataValidade: '', areaPermitida: '', atividadePermitida: '',
   })
@@ -208,7 +210,11 @@ export default function TarefasSemanaPage() {
         const data = await res.json().catch(() => null)
         const especial = detectarTarefaEspecial(data?.tarefa?.titulo)
         const projetoId: string | undefined = data?.tarefa?.projetoId
-        if (projetoId && especial) await abrirModalEspecial(especial, projetoId)
+        if (projetoId && especial === 'PROTOCOLO') {
+          setModalProcesso({ projetoId, tarefaId: data.tarefa.id || itemId, titulo: data.tarefa.titulo })
+        } else if (projetoId && (especial === 'SIGLA' || especial === 'CTF')) {
+          await abrirModalEspecial(especial, projetoId)
+        }
       }
 
       toast.success(concluida ? 'Reaberta' : (
@@ -223,7 +229,7 @@ export default function TarefasSemanaPage() {
   }
 
   // ── Abre o popup de dados extras, pré-carregando o que já existir ────────
-  async function abrirModalEspecial(tipo: 'SIGLA' | 'CTF' | 'PROTOCOLO' | 'LICENCA', projetoId: string) {
+  async function abrirModalEspecial(tipo: 'SIGLA' | 'CTF' | 'LICENCA', projetoId: string) {
     setCarregandoEspecial(true)
     try {
       const res = await fetch(`/api/projetos/${projetoId}`)
@@ -233,11 +239,6 @@ export default function TarefasSemanaPage() {
       if (tipo === 'SIGLA' || tipo === 'CTF') {
         const creds = projeto?.credenciais ? JSON.parse(projeto.credenciais) : {}
         setCredForm({ login: creds[tipo]?.login || '', senha: '' })
-      } else if (tipo === 'PROTOCOLO') {
-        setProtocoloForm({
-          data: projeto?.protocoloData ? projeto.protocoloData.split('T')[0] : hojeStr,
-          codigoOrgao: projeto?.protocoloCodigoOrgao || '',
-        })
       } else if (tipo === 'LICENCA') {
         setLicencaForm({
           numero: projeto?.licenca?.numero || '',
@@ -258,10 +259,6 @@ export default function TarefasSemanaPage() {
   async function salvarModalEspecial() {
     if (!modalEspecial) return
     const { tipo, projetoId } = modalEspecial
-    if (tipo === 'PROTOCOLO' && (!protocoloForm.data || !protocoloForm.codigoOrgao.trim())) {
-      toast.error('Informe a data e o código do processo no órgão')
-      return
-    }
     if (tipo === 'LICENCA' && (!licencaForm.numero.trim() || !licencaForm.dataEmissao)) {
       toast.error('Informe o número da licença e a data de emissão')
       return
@@ -280,19 +277,6 @@ export default function TarefasSemanaPage() {
         })
         if (!res.ok) { const d = await res.json().catch(() => ({})); toast.error(d.error || 'Erro ao salvar credenciais'); return }
         toast.success(`Credenciais do ${tipo} salvas!`)
-      } else if (tipo === 'PROTOCOLO') {
-        const res = await fetch(`/api/projetos/${projetoId}`, {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            protocoloData: protocoloForm.data,
-            protocoloCodigoOrgao: protocoloForm.codigoOrgao.trim(),
-            statusOperacional: 'CONCLUIDO',
-            emAcompanhamento: true,
-          }),
-        })
-        if (!res.ok) { const d = await res.json().catch(() => ({})); toast.error(d.error || 'Erro ao salvar protocolo'); return }
-        toast.success('Protocolo registrado! Projeto movido para Acompanhamento de Processos.')
       } else if (tipo === 'LICENCA') {
         const res = await fetch('/api/licencas', {
           method: 'POST',
@@ -803,7 +787,22 @@ export default function TarefasSemanaPage() {
         </div>
       )}
 
-      {/* ── Modal de dados extras (SIGLA / CTF / PROTOCOLO / LICENÇA) ──────── */}
+      {/* ── Popup de protocolo: vários processos por projeto ──────── */}
+      {modalProcesso && (
+        <ProcessoOrgaoModal
+          projetoId={modalProcesso.projetoId}
+          tarefaId={modalProcesso.tarefaId}
+          tarefaTitulo={modalProcesso.titulo}
+          onClose={() => setModalProcesso(null)}
+          onSaved={({ primeiroProtocolo }) => {
+            setModalProcesso(null)
+            if (primeiroProtocolo) toast.success('Projeto movido para Acompanhamento de Processos.')
+            carregar()
+          }}
+        />
+      )}
+
+      {/* ── Modal de dados extras (SIGLA / CTF / LICENÇA) ──────── */}
       {(modalEspecial || carregandoEspecial) && (
         <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
           <div className="bg-white rounded-2xl max-w-sm w-full modal-panel">
@@ -818,7 +817,6 @@ export default function TarefasSemanaPage() {
                     <h3 className="font-semibold text-gray-900">
                       {modalEspecial.tipo === 'SIGLA' && '🔑 Credenciais do SIGLA'}
                       {modalEspecial.tipo === 'CTF' && '🔑 Credenciais do CTF'}
-                      {modalEspecial.tipo === 'PROTOCOLO' && '📋 Protocolo do Processo'}
                       {modalEspecial.tipo === 'LICENCA' && '🏅 Licença Obtida'}
                     </h3>
                     <p className="text-xs text-gray-400 mt-0.5">Projeto {modalEspecial.projetoCodigo}</p>
@@ -845,27 +843,6 @@ export default function TarefasSemanaPage() {
                           className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
                           value={credForm.senha}
                           onChange={e => setCredForm(p => ({ ...p, senha: e.target.value }))}
-                        />
-                      </div>
-                    </>
-                  )}
-                  {modalEspecial.tipo === 'PROTOCOLO' && (
-                    <>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Data do Protocolo</label>
-                        <input
-                          type="date"
-                          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
-                          value={protocoloForm.data}
-                          onChange={e => setProtocoloForm(p => ({ ...p, data: e.target.value }))}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Código do processo no órgão</label>
-                        <input
-                          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
-                          value={protocoloForm.codigoOrgao}
-                          onChange={e => setProtocoloForm(p => ({ ...p, codigoOrgao: e.target.value }))}
                         />
                       </div>
                     </>

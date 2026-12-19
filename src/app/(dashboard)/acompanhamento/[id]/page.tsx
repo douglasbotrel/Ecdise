@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from 'react'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { useParams, useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import ProcessoOrgaoModal from '@/components/modals/ProcessoOrgaoModal'
+import { labelTipoProcesso } from '@/lib/processosTipos'
 import {
   ArrowLeft, Plus, Check, FileText, BarChart2, MapPin,
   Calendar, Loader2, Award, Clock, Trash2,
@@ -102,27 +104,37 @@ export default function AcompanhamentoDetalhe() {
   }
   const [salvandoTipo, setSalvandoTipo] = useState(false)
 
-  // Edição inline do Nº do processo no SIGLA (é o número que o robô procura)
-  const [editandoProtocolo, setEditandoProtocolo] = useState(false)
-  const [novoProtocolo, setNovoProtocolo]         = useState('')
-  const [salvandoProtocolo, setSalvandoProtocolo] = useState(false)
+  // Processos no órgão (um projeto pode ter vários: Outorga, LUAR...)
+  const [processos, setProcessos] = useState<any[]>([])
+  const [modalProcesso, setModalProcesso] = useState<{ processoId: string | null } | null>(null)
+  const [souDirecao, setSouDirecao] = useState(false)
 
-  async function salvarProtocolo() {
-    const valor = novoProtocolo.trim()
-    if (!valor) { toast.error('Informe o Nº do processo'); return }
-    setSalvandoProtocolo(true)
+  const carregarProcessos = useCallback(async () => {
     try {
-      const res = await fetch(`/api/projetos/${id}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ protocoloCodigoOrgao: valor }),
-      })
-      if (!res.ok) { toast.error('Erro ao salvar'); return }
-      toast.success('Nº do processo atualizado!')
-      setEditandoProtocolo(false)
-      loadProjeto()
-    } catch { toast.error('Erro ao salvar') }
-    finally { setSalvandoProtocolo(false) }
+      const res = await fetch(`/api/processos?projetoId=${id}`)
+      if (!res.ok) return
+      const d = await res.json()
+      setProcessos(d.processos || [])
+    } catch { /* mantém a lista anterior */ }
+  }, [id])
+
+  useEffect(() => {
+    fetch('/api/auth/me').then(r => r.json())
+      .then(d => setSouDirecao(['ADMIN', 'GESTOR_GERAL'].includes((d.usuario || d)?.role)))
+      .catch(() => {})
+  }, [])
+
+  async function removerProcesso(p: any) {
+    if (!window.confirm(`Remover o processo ${p.codigoOrgao}?\nO projeto e os outros processos não são afetados.`)) return
+    const res = await fetch(`/api/processos/${p.id}`, { method: 'DELETE' })
+    if (!res.ok) {
+      const d = await res.json().catch(() => ({}))
+      toast.error(d.error || 'Erro ao remover o processo')
+      return
+    }
+    toast.success('Processo removido')
+    carregarProcessos()
+    loadProjeto()
   }
 
   async function salvarTipoServico() {
@@ -196,9 +208,10 @@ export default function AcompanhamentoDetalhe() {
   }, [id, router])
 
   useEffect(() => {
+    carregarProcessos()
     loadProjeto()
     fetch('/api/usuarios?ativo=true').then(r => r.json()).then(d => setUsuarios(d.usuarios || []))
-  }, [loadProjeto])
+  }, [loadProjeto, carregarProcessos])
 
   function labelUsuario(u: any) {
     const partes = [u.nome]
@@ -534,46 +547,64 @@ export default function AcompanhamentoDetalhe() {
           </p>
         </div>
         <div className="bg-white rounded-xl border border-gray-100 p-3 sm:p-4">
-          <div className="flex items-center justify-between gap-1.5 text-gray-400 mb-1">
-            <span className="flex items-center gap-1.5">
-              <Hash className="w-3.5 h-3.5" />
-              <span className="text-xs">Nº do processo (SIGLA)</span>
-            </span>
-            {!editandoProtocolo && (
-              <button
-                onClick={() => { setNovoProtocolo(projeto.protocoloCodigoOrgao || ''); setEditandoProtocolo(true) }}
-                className="flex items-center gap-1 text-xs text-green-600 hover:text-green-700 font-medium"
-                title="Editar Nº do processo"
-              >
-                <Pencil className="w-3 h-3" /> Editar
-              </button>
-            )}
+          <div className="flex items-center gap-1.5 text-gray-400 mb-1">
+            <Hash className="w-3.5 h-3.5" />
+            <span className="text-xs">{processos.length > 1 ? `Processos (${processos.length})` : 'Nº do processo'}</span>
           </div>
-          {editandoProtocolo ? (
-            <div className="flex flex-col gap-1.5">
-              <input
-                value={novoProtocolo}
-                onChange={e => setNovoProtocolo(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') salvarProtocolo(); if (e.key === 'Escape') setEditandoProtocolo(false) }}
-                placeholder="Ex.: 25100019207/2025"
-                className="w-full px-2 py-1 border border-gray-200 rounded-lg text-sm font-mono focus:outline-none focus:ring-2 focus:ring-green-500"
-                autoFocus
-              />
-              <div className="flex justify-end gap-1.5">
-                <button onClick={() => setEditandoProtocolo(false)} className="px-2 py-1 text-xs font-medium text-gray-500 hover:bg-gray-50 rounded-lg">
-                  Cancelar
-                </button>
-                <button onClick={salvarProtocolo} disabled={salvandoProtocolo}
-                  className="flex items-center gap-1 px-2 py-1 text-xs font-medium bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50">
-                  <Save className="w-3 h-3" /> {salvandoProtocolo ? 'Salvando...' : 'Salvar'}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <p className="font-semibold text-sm text-gray-900 truncate font-mono">{projeto.protocoloCodigoOrgao || '—'}</p>
-          )}
-          {projeto.protocoloData && <p className="text-xs text-gray-400 mt-0.5">{formatDate(projeto.protocoloData)}</p>}
+          <p className="font-semibold text-sm text-gray-900 truncate font-mono">
+            {processos[0]?.codigoOrgao || projeto.protocoloCodigoOrgao || '—'}
+          </p>
+          {processos.length > 1 && <p className="text-xs text-gray-400 mt-0.5">+{processos.length - 1} outro{processos.length > 2 ? 's' : ''} abaixo</p>}
+          {processos.length <= 1 && projeto.protocoloData && <p className="text-xs text-gray-400 mt-0.5">{formatDate(projeto.protocoloData)}</p>}
         </div>
+      </div>
+
+      {/* ── Processos no órgão ──────────────────────────────── */}
+      <div className="bg-white rounded-xl border border-gray-100 p-3 sm:p-4">
+        <div className="flex items-center justify-between flex-wrap gap-2 mb-2">
+          <span className="text-xs font-medium text-gray-500">📋 Processos no órgão ({processos.length})</span>
+          <button
+            onClick={() => setModalProcesso({ processoId: null })}
+            className="flex items-center gap-1 text-xs text-green-600 hover:text-green-700 font-medium"
+          >
+            <Plus className="w-3.5 h-3.5" /> Adicionar processo
+          </button>
+        </div>
+        {processos.length === 0 ? (
+          <p className="text-sm text-gray-400">Nenhum processo registrado.</p>
+        ) : (
+          <div className="divide-y divide-gray-100">
+            {processos.map(p => (
+              <div key={p.id} className="py-2 flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <p className="font-mono text-sm font-semibold text-gray-900 truncate">{p.codigoOrgao}</p>
+                  <p className="text-xs text-gray-500">
+                    {labelTipoProcesso(p.tipo)} · protocolado em {formatDate(p.data)} ·{' '}
+                    {Math.max(0, Math.floor((Date.now() - new Date(p.data).getTime()) / 86_400_000))} dias
+                  </p>
+                </div>
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  <button
+                    onClick={() => setModalProcesso({ processoId: p.id })}
+                    className="flex items-center gap-1 px-2 py-1 text-xs text-green-700 hover:bg-green-50 rounded-lg font-medium"
+                    title="Editar processo"
+                  >
+                    <Pencil className="w-3 h-3" /> Editar
+                  </button>
+                  {souDirecao && (
+                    <button
+                      onClick={() => removerProcesso(p)}
+                      className="p-1.5 text-gray-300 hover:text-red-600 hover:bg-red-50 rounded-lg"
+                      title="Remover processo (direção)"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* CAR — linha própria */}
@@ -1154,6 +1185,15 @@ export default function AcompanhamentoDetalhe() {
             </div>
           </div>
         </div>
+      )}
+
+      {modalProcesso && (
+        <ProcessoOrgaoModal
+          projetoId={id}
+          processoId={modalProcesso.processoId}
+          onClose={() => setModalProcesso(null)}
+          onSaved={() => { setModalProcesso(null); carregarProcessos(); loadProjeto() }}
+        />
       )}
     </div>
   )

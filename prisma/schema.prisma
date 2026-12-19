@@ -144,6 +144,7 @@ model Projeto {
   pendencias     Pendencia[]
   licenca        Licenca?
   logsSigla      LogSIGLA[]
+  processos      ProcessoOrgao[]
 
   @@map("projetos")
 }
@@ -219,6 +220,28 @@ model Tarefa {
 // ACOMPANHAMENTO DE PROCESSOS (pós-protocolo, até a licença)
 // Pendencia.status: ABERTA | CONCLUIDA
 // ============================================================
+
+// Processos protocolados no órgão (Outorga, LUAR, Licenciamento...). Um projeto pode ter vários.
+// Os campos projeto.protocoloData / protocoloCodigoOrgao continuam existindo e espelham o processo
+// MAIS ANTIGO (BI, robô do SIGLA e telas antigas dependem deles) — ver src/lib/processosServer.ts.
+// tipo: OUTORGA | FLORESTAL | LICENCIAMENTO | SUPRESSAO | OUTRO
+// tarefaId: tarefa "Protocolo" que originou o processo (reabrir a tarefa edita ESTE processo, não cria outro)
+model ProcessoOrgao {
+  id           String   @id @default(cuid())
+  projetoId    String
+  tipo         String   @default("OUTRO")
+  codigoOrgao  String
+  data         DateTime
+  tarefaId     String?
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  projeto Projeto @relation(fields: [projetoId], references: [id])
+
+  @@unique([projetoId, codigoOrgao])
+  @@index([projetoId])
+  @@map("processos_orgao")
+}
 
 model Pendencia {
   id            String    @id @default(cuid())
