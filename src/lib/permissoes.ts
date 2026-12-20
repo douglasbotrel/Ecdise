@@ -12,7 +12,7 @@ import { MODULOS_POR_ROLE } from './utils'
 
 export const TODOS_MODULOS = [
   'dashboard', 'tarefas-semana', 'comercial', 'clientes', 'contratos', 'operacional',
-  'campo', 'tecnico', 'acompanhamento', 'licencas', 'financeiro', 'encerramento',
+  'campo', 'tecnico', 'acompanhamento', 'licencas', 'credito-rural', 'financeiro', 'encerramento',
   'bi', 'configuracoes', 'cadastros-teste',
 ]
 

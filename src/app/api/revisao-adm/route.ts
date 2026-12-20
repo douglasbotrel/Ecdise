@@ -4,6 +4,7 @@ import { getCurrentUser } from '@/lib/auth'
 import { responderErro } from '@/lib/erroApi'
 import { somaParcelas } from '@/lib/parcelas'
 import { conexaoDrive } from '@/lib/drive'
+import { CATEGORIA_CREDITO } from '@/lib/creditoRural'
 import { montarRevisao } from '@/lib/revisaoAdm'
 
 export const dynamic = 'force-dynamic'
@@ -45,7 +46,7 @@ export async function GET() {
         },
         select: projetoRef, orderBy: { criadoEm: 'asc' },
       }),
-      prisma.tipoServico.findMany({ where: { ativo: true, valor: { lte: 0 } }, select: { nome: true }, orderBy: { nome: 'asc' } }),
+      prisma.tipoServico.findMany({ where: { ativo: true, valor: { lte: 0 }, categoria: { not: CATEGORIA_CREDITO } }, select: { nome: true }, orderBy: { nome: 'asc' } }),
       conexaoDrive(),
     ])
 

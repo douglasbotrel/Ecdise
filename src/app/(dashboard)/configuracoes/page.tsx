@@ -18,6 +18,7 @@ const MODULOS = [
   { id: 'tecnico',     label: '🔭 Minhas Vistorias' },
   { id: 'acompanhamento', label: '🔎 Acompanhamento' },
   { id: 'licencas',    label: '🏅 Licenças' },
+  { id: 'credito-rural', label: '🏦 Crédito Rural' },
   { id: 'financeiro',  label: '💰 Financeiro' },
   { id: 'encerramento',label: '✅ Encerramento' },
   { id: 'bi',          label: '📈 BI / Relatórios' },
@@ -640,6 +641,7 @@ export default function ConfiguracoesPage() {
                 <option value="">Tipo *</option>
                 <option value="ambiental">Licenciamento Ambiental</option>
                 <option value="regularizacao">Regularização</option>
+                <option value="credito_rural">Crédito Rural</option>
               </select>
               <input type="number" step="0.01" min="0" value={novaServValor} onChange={e => setNovaServValor(e.target.value)}
                 placeholder="Valor (R$)"
@@ -668,6 +670,7 @@ export default function ConfiguracoesPage() {
                       <p className="text-xs text-gray-400">
                         {s.categoria === 'ambiental' ? '🌿 Licenciamento Ambiental' :
                          s.categoria === 'regularizacao' ? '📋 Regularização' :
+                         s.categoria === 'credito_rural' ? '🏦 Crédito Rural' :
                          s.categoria || '—'}
                       </p>
                     </div>
@@ -837,6 +840,7 @@ export default function ConfiguracoesPage() {
                   <option value="">Selecione...</option>
                   <option value="ambiental">Licenciamento Ambiental</option>
                   <option value="regularizacao">Regularização</option>
+                  <option value="credito_rural">Crédito Rural</option>
                 </select>
               </div>
               <div>

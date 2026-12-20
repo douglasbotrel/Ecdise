@@ -44,6 +44,7 @@ model Usuario {
   diarias                Diaria[]
   tarefasSemana          TarefaSemana[]
   condicionantesLicenca  CondicionanteLicenca[] @relation("CondicionanteLicencaResponsavel")
+  itensCredito           ItemCredito[]
 
   @@map("usuarios")
 }
@@ -145,6 +146,8 @@ model Projeto {
   licencas       Licenca[]
   logsSigla      LogSIGLA[]
   processos      ProcessoOrgao[]
+  operacaoCredito OperacaoCredito?
+  itensCredito    ItemCredito[]
 
   @@map("projetos")
 }
@@ -515,6 +518,8 @@ model Documento {
   vistoria Vistoria? @relation(fields: [vistoriaId],   references: [id])
   usuario  Usuario?  @relation(fields: [uploadadoPor], references: [id])
 
+  itensCredito ItemCredito[]
+
   @@map("documentos")
 }
 
@@ -708,4 +713,86 @@ model PastaDrive {
   criadoEm DateTime @default(now())
 
   @@map("pastas_drive")
+}
+
+// ============================================================
+// CRÉDITO RURAL
+// ============================================================
+
+// Ficha da operação. Os números são uma cópia: mudar a tabela da safra não altera a ficha.
+model OperacaoCredito {
+  id              String   @id @default(cuid())
+  projetoId       String   @unique
+  banco           String?
+  agencia         String?
+  linha           String?
+  safra           String? // "2026/2027"
+  finalidade      String? // ver FINALIDADES em lib/creditoRural
+  objeto          String? // o que será financiado
+  valorSolicitado Float?
+  valorAprovado   Float?
+  limiteLinha     Float?
+  taxaJuros       Float? // % ao ano
+  prazoMeses      Int?
+  carenciaMeses   Int?
+  condicaoOrigem  String? // de qual condição da safra os números vieram
+  observacoes     String?
+  criadoEm        DateTime @default(now())
+  atualizadoEm    DateTime @updatedAt
+
+  projeto Projeto @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+
+  @@map("operacoes_credito")
+}
+
+model ItemCredito {
+  id            String    @id @default(cuid())
+  projetoId     String
+  titulo        String
+  fase          String
+  obrigatorio   Boolean   @default(true)
+  ordem         Int       @default(0)
+  status        String    @default("PENDENTE") // PENDENTE | RECEBIDO | VALIDADO | DISPENSADO
+  validade      DateTime?
+  observacao    String? // justificativa, quando dispensado
+  responsavelId String?
+  documentoId   String?
+  criadoEm      DateTime  @default(now())
+  atualizadoEm  DateTime  @updatedAt
+
+  projeto     Projeto    @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+  responsavel Usuario?   @relation(fields: [responsavelId], references: [id])
+  documento   Documento? @relation(fields: [documentoId], references: [id], onDelete: SetNull)
+
+  @@index([projetoId])
+  @@map("itens_credito")
+}
+
+model ModeloChecklist {
+  id           String   @id @default(cuid())
+  nome         String
+  itens        String // JSON: [{ titulo, fase, obrigatorio }]
+  criadoEm     DateTime @default(now())
+  atualizadoEm DateTime @updatedAt
+
+  @@map("modelos_checklist")
+}
+
+// Condições de cada linha por safra, preenchidas à mão pelo ADMIN
+model CondicaoSafra {
+  id            String   @id @default(cuid())
+  safra         String
+  linha         String
+  banco         String?
+  finalidade    String?
+  limite        Float?
+  taxaJuros     Float?
+  prazoMeses    Int?
+  carenciaMeses Int?
+  fonte         String?
+  observacoes   String?
+  conferidoEm   DateTime @default(now())
+
+  @@index([safra])
+  @@map("condicoes_safra")
 }

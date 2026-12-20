@@ -3,6 +3,8 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { useParams, useRouter } from 'next/navigation'
+import Link from 'next/link'
+import { TIPO_CREDITO } from '@/lib/creditoRural'
 import { toast } from 'sonner'
 import {
   ArrowLeft, Plus, Check, FileText, BarChart2,
@@ -504,7 +506,12 @@ export default function ProjetoDetalhe() {
             </div>
           </div>
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            {podeLicencas && (
+            {projeto.tipoServico === TIPO_CREDITO && (!currentUser?.modulos || currentUser.modulos.includes('credito-rural')) && (
+              <Link href={`/credito-rural/${projeto.id}`} className="flex items-center gap-1.5 px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-sm font-medium flex-shrink-0">
+                Ficha do crédito
+              </Link>
+            )}
+            {podeLicencas && projeto.tipoServico !== TIPO_CREDITO && (
               <button
                 onClick={() => setModalLicenca({ licenca: null })}
                 className="flex items-center gap-1.5 px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-sm font-medium transition-colors flex-shrink-0"

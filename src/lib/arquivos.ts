@@ -15,6 +15,7 @@ export function extensaoPermitida(nome: string): boolean {
 
 const MODULOS: Record<string, string[]> = {
   COMPROVANTE: ['financeiro'],
+  CREDITO_RURAL: ['credito-rural'],
   CONTRATO: ['contratos', 'financeiro', 'comercial'],
 }
 const MODULOS_GERAIS = ['comercial', 'clientes', 'contratos', 'operacional', 'acompanhamento', 'licencas', 'encerramento']

@@ -3,7 +3,8 @@
 import { useState, useEffect } from 'react'
 import { toast } from 'sonner'
 import { CheckSquare, Check, Lock } from 'lucide-react'
-import { formatCurrency } from '@/lib/utils'
+import { formatCurrency, hojeISO } from '@/lib/utils'
+import { TIPO_CREDITO, resumoChecklist } from '@/lib/creditoRural'
 
 // Itens com `auto: true` são calculados a partir de dados reais do sistema —
 // ninguém precisa lembrar de marcar, e não dá pra desmarcar manualmente
@@ -20,6 +21,13 @@ const CHECKLIST_ENCERRAMENTO = [
   { id: 'cliente_notificado',  label: 'Cliente notificado sobre conclusão',           auto: false },
 ]
 
+// Crédito rural não tem protocolo em órgão ambiental nem laudo: no lugar, o checklist da operação
+const CHECKLIST_CREDITO = [
+  ...CHECKLIST_ENCERRAMENTO.filter(i => ['contrato_assinado', 'pagamento_quitado'].includes(i.id)),
+  { id: 'credito_completo', label: 'Checklist do crédito completo', auto: true },
+  ...CHECKLIST_ENCERRAMENTO.filter(i => ['arquivo_organizado', 'cliente_notificado'].includes(i.id)),
+]
+
 // Calcula o valor "de verdade" dos itens automáticos, a partir do projeto
 function valorAutomatico(projeto: any, itemId: string): boolean {
   switch (itemId) {
@@ -29,6 +37,8 @@ function valorAutomatico(projeto: any, itemId: string): boolean {
       return projeto.contrato?.quitado === true // calculado no servidor a partir das parcelas
     case 'protocolo_emitido':
       return !!projeto.protocoloData || projeto.licencas?.length > 0
+    case 'credito_completo':
+      return resumoChecklist(projeto.itensCredito || [], hojeISO()).completo
     default:
       return false
   }
@@ -134,12 +144,13 @@ export default function EncerramentoPage() {
         <div className="space-y-4">
           {projetos.map((projeto) => {
             const manual = checklist[projeto.id] || {}
-            const estados = CHECKLIST_ENCERRAMENTO.map(item => ({
+            const itens = projeto.tipoServico === TIPO_CREDITO ? CHECKLIST_CREDITO : CHECKLIST_ENCERRAMENTO
+            const estados = itens.map(item => ({
               ...item,
               checked: item.auto ? valorAutomatico(projeto, item.id) : !!manual[item.id],
             }))
             const concluidos = estados.filter(i => i.checked).length
-            const total = CHECKLIST_ENCERRAMENTO.length
+            const total = itens.length
             const pct = Math.round((concluidos / total) * 100)
 
             return (

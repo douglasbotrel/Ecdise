@@ -6,6 +6,7 @@ import { X, Loader2, Upload, FileText, Trash2, CheckCircle, ArrowRight, DollarSi
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { toInputDate } from '@/lib/utils'
 import { valorDaParcela } from '@/lib/parcelas'
+import { CATEGORIA_CREDITO, TIPO_CREDITO } from '@/lib/creditoRural'
 import { enviarArquivo } from '@/lib/enviarArquivo'
 import { pedirTexto } from '@/components/ui/dialogo'
 
@@ -152,6 +153,7 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
 
   const [clientes, setClientes] = useState<any[]>([])
   const [servicos, setServicos] = useState<any[]>([])
+  const [podeCredito, setPodeCredito] = useState(false)
   const [usuarios, setUsuarios] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
   const [novoCliente, setNovoCliente] = useState(false)
@@ -273,11 +275,16 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
   }
 
   async function loadDados() {
-    const [resC, resS, resU] = await Promise.all([
+    const [resC, resS, resU, resMe] = await Promise.all([
       fetch('/api/clientes?resumo=true'),
       fetch('/api/pre-cadastros?tipo=servicos'),
       fetch('/api/usuarios?ativo=true'),
+      fetch('/api/auth/me'),
     ])
+    if (resMe.ok) {
+      const modulos = (await resMe.json()).usuario?.modulos
+      setPodeCredito(!modulos || modulos.includes('credito-rural'))
+    }
     if (resC.ok) setClientes((await resC.json()).clientes)
     if (resS.ok) setServicos((await resS.json()).servicos)
     if (resU.ok) setUsuarios((await resU.json()).usuarios)
@@ -516,6 +523,7 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
   const normalizeCateg = (c: string) => (c || '').toLowerCase()
     .normalize('NFD').replace(/[̀-ͯ]/g, '')
   const servicosAmbiental    = servicos.filter(s => normalizeCateg(s.categoria) === 'ambiental')
+  const servicosCredito      = projeto?.tipoServico === TIPO_CREDITO ? servicos.filter(s => s.categoria === CATEGORIA_CREDITO) : []
   const servicosRegularizacao = servicos.filter(s => ['regularizacao', 'regularização'].includes(normalizeCateg(s.categoria)))
 
   // Redimensiona/comprime uma imagem no navegador antes de enviar, para não
@@ -636,6 +644,22 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
   function ServiceCheckList({ lista }: { lista: 'servicosRecomendados' | 'servicosContratados' }) {
     return (
       <div className="space-y-3">
+        {servicosCredito.length > 0 && (
+          <div>
+            <p className="text-xs font-semibold text-amber-700 uppercase tracking-wide mb-1.5">Crédito Rural</p>
+            <div className="space-y-1.5">
+              {servicosCredito.map(s => (
+                <label key={s.id} className={`flex items-center gap-3 p-2.5 rounded-xl border cursor-pointer transition-colors ${
+                  form[lista].includes(s.nome) ? 'border-amber-500 bg-amber-50' : 'border-gray-200 hover:border-gray-300'
+                }`}>
+                  <input type="checkbox" checked={form[lista].includes(s.nome)}
+                    onChange={() => toggleServico(lista, s.nome)} className="w-4 h-4 text-amber-600" />
+                  <span className="text-sm font-medium text-gray-900">{s.nome}</span>
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
         {servicosAmbiental.length > 0 && (
           <div>
             <p className="text-xs font-semibold text-green-700 uppercase tracking-wide mb-1.5">Ambiental</p>
@@ -797,10 +821,13 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
 
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Tipo de Serviço *</label>
-              <div className="grid grid-cols-2 gap-3">
+              <div className={`grid gap-3 ${podeCredito || form.tipoServico === TIPO_CREDITO ? 'grid-cols-1 sm:grid-cols-3' : 'grid-cols-2'}`}>
                 {[
                   { value: 'Ambiental',      label: 'Ambiental',      desc: 'Licenciamento, Outorga, PRAD, AEF…', color: 'green' },
                   { value: 'Regularização',  label: 'Regularização',  desc: 'ACAIO, CAR, Tipologia Florestal…',    color: 'blue'  },
+                  ...(podeCredito || form.tipoServico === TIPO_CREDITO
+                    ? [{ value: TIPO_CREDITO, label: TIPO_CREDITO, desc: 'Pronaf, custeio, investimento…', color: 'amber' }]
+                    : []),
                 ].map(({ value, label, desc, color }) => (
                   <button
                     key={value}
@@ -808,15 +835,13 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
                     onClick={() => set('tipoServico', value)}
                     className={`flex flex-col items-start p-3.5 rounded-xl border-2 text-left transition-all ${
                       form.tipoServico === value
-                        ? color === 'green'
-                          ? 'border-green-500 bg-green-50'
-                          : 'border-blue-500 bg-blue-50'
+                        ? { green: 'border-green-500 bg-green-50', blue: 'border-blue-500 bg-blue-50', amber: 'border-amber-500 bg-amber-50' }[color]
                         : 'border-gray-200 hover:border-gray-300 bg-white'
                     }`}
                   >
                     <span className={`text-sm font-semibold mb-0.5 ${
                       form.tipoServico === value
-                        ? color === 'green' ? 'text-green-700' : 'text-blue-700'
+                        ? { green: 'text-green-700', blue: 'text-blue-700', amber: 'text-amber-700' }[color]
                         : 'text-gray-800'
                     }`}>{label}</span>
                     <span className="text-xs text-gray-400 leading-snug">{desc}</span>
@@ -1291,29 +1316,6 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
         </form>
       </div>
 
-      <style jsx global>{`
-        .input-field {
-          width: 100%;
-          padding: 0.625rem 1rem;
-          border: 1px solid #e5e7eb;
-          border-radius: 0.75rem;
-          font-size: 0.875rem;
-          background: white;
-          outline: none;
-          transition: box-shadow 0.15s, border-color 0.15s;
-        }
-        .input-field:focus {
-          border-color: transparent;
-          box-shadow: 0 0 0 2px #22c55e;
-        }
-        .input-field-error {
-          border-color: #ef4444 !important;
-          background-color: #fff5f5;
-        }
-        .input-field-error:focus {
-          box-shadow: 0 0 0 2px #ef4444;
-        }
-      `}</style>
     </div>
   )
 }

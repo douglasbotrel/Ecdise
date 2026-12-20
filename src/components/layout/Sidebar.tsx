@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import {
   LayoutDashboard, Briefcase, FileText, Settings,
   ClipboardList, MapPin, DollarSign, CheckSquare,
-  BarChart3, ChevronLeft, ChevronRight, X, FileSearch, Users, ListChecks, Users2, Award
+  BarChart3, ChevronLeft, ChevronRight, X, FileSearch, Users, ListChecks, Users2, Award, Landmark
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -70,6 +70,12 @@ const navItems = [
     label: 'Licenças',
     icon: Award,
     modulo: 'licencas',
+  },
+  {
+    href: '/credito-rural',
+    label: 'Crédito Rural',
+    icon: Landmark,
+    modulo: 'credito-rural',
   },
   {
     href: '/financeiro',

@@ -18,6 +18,7 @@ const CATEGORIAS = [
   { value: 'MATRICULA',           label: 'Matrícula',             cor: 'bg-amber-100 text-amber-700' },
   { value: 'CONTRATO',            label: 'Contrato',              cor: 'bg-pink-100 text-pink-700' },
   { value: 'LICENCA',             label: 'Licença',               cor: 'bg-green-100 text-green-700' },
+  { value: 'CREDITO_RURAL',       label: 'Crédito Rural',         cor: 'bg-orange-100 text-orange-700' },
   { value: 'COMPROVANTE',         label: 'Comprovante',           cor: 'bg-emerald-100 text-emerald-700' },
   { value: 'SOLICITACAO',         label: 'Solicitação',           cor: 'bg-sky-100 text-sky-700' },
   { value: 'OUTROS',              label: 'Outros',                cor: 'bg-gray-100 text-gray-600' },

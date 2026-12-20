@@ -118,3 +118,28 @@
   max-height: calc(100dvh - 2rem);
   overscroll-behavior: contain;
 }
+
+/* Campo de formulário padrão. Em components: classes utilitárias (max-w, resize) prevalecem. */
+@layer components {
+  .input-field {
+    width: 100%;
+    padding: 0.625rem 1rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 0.75rem;
+    font-size: 0.875rem;
+    background: white;
+    outline: none;
+    transition: box-shadow 0.15s, border-color 0.15s;
+  }
+  .input-field:focus {
+    border-color: transparent;
+    box-shadow: 0 0 0 2px #22c55e;
+  }
+  .input-field-error {
+    border-color: #ef4444 !important;
+    background-color: #fff5f5;
+  }
+  .input-field-error:focus {
+    box-shadow: 0 0 0 2px #ef4444;
+  }
+}

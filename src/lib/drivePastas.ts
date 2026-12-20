@@ -10,6 +10,7 @@ const SUBPASTA: Record<string, string> = {
   vistoria: 'Campo',
   campo: 'Campo',
   licenca: 'Licenças',
+  credito: 'Crédito Rural',
 }
 
 export function subpastaDoTipo(tipo: string | null | undefined, categoria?: string | null): string {
