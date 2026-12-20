@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { EXTENSOES_PERMITIDAS, extensaoPermitida, tarefaDoProjeto } from '@/lib/arquivos'
+import { EXTENSOES_PERMITIDAS, extensaoPermitida, motivoSemPermissaoEnvio, tarefaDoProjeto } from '@/lib/arquivos'
 import { subpastaDaCategoria } from '@/lib/categoriasArquivo'
 import { ErroDrive, PARTE_BYTES, abrirEnvio, assinar, conexaoDrive, driveConfigurado, garantirPasta } from '@/lib/drive'
 import { caminhoPastas, subpastaDoTipo } from '@/lib/drivePastas'
@@ -39,6 +39,8 @@ export async function POST(request: NextRequest) {
         })
       : null
     if (b.projetoId && !projeto) return NextResponse.json({ error: 'Projeto não encontrado' }, { status: 404 })
+    const semPermissao = await motivoSemPermissaoEnvio(user, { categoria, tipo, projetoId: projeto?.id ?? null })
+    if (semPermissao) return NextResponse.json({ error: semPermissao }, { status: 403 })
 
     const entidadeId = b.entidadeId ? String(b.entidadeId) : null
     if (tipo === 'tarefa' && entidadeId && !(await tarefaDoProjeto(entidadeId, projeto?.id ?? null))) {

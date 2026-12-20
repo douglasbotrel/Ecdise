@@ -43,3 +43,21 @@ export function infoCategoria(valor: string | null | undefined): CategoriaArquiv
 export function subpastaDaCategoria(valor: string | null | undefined): string | null {
   return TODAS.find(c => c.value === valor)?.subpasta ?? null
 }
+
+// Categorias que só quem tem o módulo pode ver e enviar (o ADMIN tem todos)
+export const MODULOS_RESTRITOS: Record<string, string[]> = {
+  COMPROVANTE: ['financeiro'],
+  CREDITO_RURAL: ['credito-rural'],
+  CONTRATO: ['contratos', 'financeiro', 'comercial'],
+}
+
+// O tipo do envio também escolhe a pasta: enviar como 'contrato' põe na pasta Contrato,
+// mesmo com outra categoria. Por isso o envio confere as duas coisas.
+const CATEGORIA_DO_TIPO: Record<string, string> = { contrato: 'CONTRATO', pagamento: 'COMPROVANTE', credito: 'CREDITO_RURAL' }
+
+// Grupos de módulos exigidos no envio: de cada grupo, a pessoa precisa de pelo menos um.
+// Lista vazia = nenhuma pasta restrita (vale a regra geral do projeto).
+export function modulosExigidosNoEnvio(categoria: string | null | undefined, tipo: string | null | undefined): string[][] {
+  const grupos = [MODULOS_RESTRITOS[categoria || ''], MODULOS_RESTRITOS[CATEGORIA_DO_TIPO[tipo || ''] || '']]
+  return grupos.filter((g, i): g is string[] => !!g && grupos.indexOf(g) === i)
+}

@@ -2,6 +2,7 @@ import type { Documento } from '@prisma/client'
 import type { JWTPayload } from './auth'
 import { podeAcessarModulo } from './permissoes'
 import { prisma } from './prisma'
+import { MODULOS_RESTRITOS as MODULOS, modulosExigidosNoEnvio } from './categoriasArquivo'
 
 export const EXTENSOES_PERMITIDAS = [
   '.pdf', '.kml', '.kmz',
@@ -13,11 +14,6 @@ export function extensaoPermitida(nome: string): boolean {
   return EXTENSOES_PERMITIDAS.some(ext => nome.toLowerCase().endsWith(ext))
 }
 
-const MODULOS: Record<string, string[]> = {
-  COMPROVANTE: ['financeiro'],
-  CREDITO_RURAL: ['credito-rural'],
-  CONTRATO: ['contratos', 'financeiro', 'comercial'],
-}
 const MODULOS_GERAIS = ['comercial', 'clientes', 'contratos', 'operacional', 'acompanhamento', 'licencas', 'encerramento']
 
 // Quem abre um arquivo: quem enviou, quem tem o módulo, ou quem trabalha no projeto
@@ -35,14 +31,37 @@ export async function tarefaDoProjeto(tarefaId: string, projetoId: string | null
   return (await prisma.tarefa.count({ where: { id: tarefaId, projetoId } })) > 0
 }
 
-export async function podeVerArquivo(user: JWTPayload, doc: Documento): Promise<boolean> {
+export async function podeVerArquivo(user: JWTPayload, doc: Pick<Documento, 'uploadadoPor' | 'categoria' | 'projetoId'>): Promise<boolean> {
   if (doc.uploadadoPor === user.id) return true
   const restrito = MODULOS[doc.categoria || '']
   if ((restrito || MODULOS_GERAIS).some(m => podeAcessarModulo(user, m))) return true
   if (restrito || !doc.projetoId) return false
+  return trabalhaNoProjeto(user, doc.projetoId)
+}
+
+// Conferido no servidor antes de gravar qualquer arquivo: só envia para uma pasta
+// quem poderia abrir o que está nela. Devolve a mensagem de erro, ou null se pode.
+//   - Contrato, Financeiro e Crédito Rural: só quem tem o módulo (o ADMIN tem todos).
+//   - Demais pastas de um projeto: quem tem um módulo geral ou trabalha no projeto.
+//   - Licença sem projeto (pasta do cliente) e envios sem projeto: só com um módulo geral.
+export async function motivoSemPermissaoEnvio(
+  user: JWTPayload,
+  alvo: { categoria: string; tipo: string; projetoId: string | null },
+): Promise<string | null> {
+  const exigidos = modulosExigidosNoEnvio(alvo.categoria, alvo.tipo)
+  if (exigidos.some(g => !g.some(m => podeAcessarModulo(user, m)))) {
+    return 'Você não tem permissão para enviar arquivos para esta pasta'
+  }
+  if (exigidos.length) return null
+  if (MODULOS_GERAIS.some(m => podeAcessarModulo(user, m))) return null
+  if (alvo.projetoId && (await trabalhaNoProjeto(user, alvo.projetoId))) return null
+  return 'Você não tem permissão para enviar arquivos para este projeto'
+}
+
+async function trabalhaNoProjeto(user: JWTPayload, projetoId: string): Promise<boolean> {
   return (await prisma.projeto.count({
     where: {
-      id: doc.projetoId,
+      id: projetoId,
       OR: [
         { responsavelId: user.id }, { supervisorId: user.id }, { analistaRapidoId: user.id }, { gestorResponsavelId: user.id },
         { tarefas: { some: { responsavelId: user.id } } },

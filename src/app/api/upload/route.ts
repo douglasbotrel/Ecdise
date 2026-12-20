@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
-import { EXTENSOES_PERMITIDAS, extensaoPermitida, registrarDocumento, tarefaDoProjeto } from '@/lib/arquivos'
+import { EXTENSOES_PERMITIDAS, extensaoPermitida, motivoSemPermissaoEnvio, registrarDocumento, tarefaDoProjeto } from '@/lib/arquivos'
+import { prisma } from '@/lib/prisma'
 import path from 'path'
 import { writeFile, mkdir } from 'fs/promises'
 
@@ -34,6 +35,12 @@ export async function POST(request: NextRequest) {
         error: `Arquivo muito grande. Máximo ${Math.round(maxSize / 1024 / 1024)} MB.`,
       }, { status: 400 })
     }
+
+    if (projetoId && !(await prisma.projeto.count({ where: { id: projetoId, excluido: false } }))) {
+      return NextResponse.json({ error: 'Projeto não encontrado' }, { status: 404 })
+    }
+    const semPermissao = await motivoSemPermissaoEnvio(user, { categoria, tipo, projetoId })
+    if (semPermissao) return NextResponse.json({ error: semPermissao }, { status: 403 })
 
     if (tipo === 'tarefa' && entidadeId && !(await tarefaDoProjeto(entidadeId, projetoId))) {
       return NextResponse.json({ error: 'Tarefa não encontrada neste projeto' }, { status: 400 })
