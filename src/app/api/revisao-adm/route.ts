@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { responderErro } from '@/lib/erroApi'
 import { somaParcelas } from '@/lib/parcelas'
+import { conexaoDrive } from '@/lib/drive'
 import { montarRevisao } from '@/lib/revisaoAdm'
 
 export const dynamic = 'force-dynamic'
@@ -19,7 +20,7 @@ export async function GET() {
     const projetoAtivo = { excluido: false, etapaPipeline: { not: 'CANCELADO' } }
     const contratoAtivo = { statusContrato: { notIn: ['DESISTENCIA', 'CANCELADO'] }, projeto: projetoAtivo }
 
-    const [contratos, parciais, semContrato, semResponsavel, servicos] = await Promise.all([
+    const [contratos, parciais, semContrato, semResponsavel, servicos, drive] = await Promise.all([
       prisma.contrato.findMany({
         where: contratoAtivo,
         select: {
@@ -45,6 +46,7 @@ export async function GET() {
         select: projetoRef, orderBy: { criadoEm: 'asc' },
       }),
       prisma.tipoServico.findMany({ where: { ativo: true, valor: { lte: 0 } }, select: { nome: true }, orderBy: { nome: 'asc' } }),
+      conexaoDrive(),
     ])
 
     const ref = (p: { id: string; codigo: string; imovelNome: string | null; cliente: { nome: string } }) =>
@@ -56,6 +58,7 @@ export async function GET() {
       semContrato: semContrato.map(ref),
       semResponsavel: semResponsavel.map(ref),
       servicosSemPreco: servicos.map(s => s.nome),
+      driveParado: !!drive?.erro,
     }, new Date())
 
     return NextResponse.json({ itens })

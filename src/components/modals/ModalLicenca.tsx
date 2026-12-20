@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Award, Loader2, X } from 'lucide-react'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { TIPOS_LICENCA, ehTipoAgua, infoTipo, normalizarTipoLicenca } from '@/lib/tiposLicenca'
+import { enviarArquivo } from '@/lib/enviarArquivo'
 import { hojeISO, toInputDate } from '@/lib/utils'
 
 interface Props {
@@ -21,6 +22,7 @@ const texto = (v: any) => (v === null || v === undefined ? '' : String(v))
 export function ModalLicenca({ projetoId, licenca, onClose, onSalvo }: Props) {
   useLockBodyScroll(true)
   const [salvando, setSalvando] = useState(false)
+  const [arquivo, setArquivo] = useState<File | null>(null)
   const [form, setForm] = useState<Record<string, string>>({
     tipo: normalizarTipoLicenca(licenca?.tipo),
     numero: texto(licenca?.numero),
@@ -43,9 +45,22 @@ export function ModalLicenca({ projetoId, licenca, onClose, onSalvo }: Props) {
     }
     setSalvando(true)
     try {
+      let documentoUrl = form.documentoUrl
+      if (arquivo) {
+        try {
+          documentoUrl = (await enviarArquivo(arquivo, { projetoId, tipo: 'licenca', categoria: 'LICENCA' })).url
+          // Se salvar falhar depois daqui, a nova tentativa não reenvia o arquivo
+          setArquivo(null)
+          setForm(p => ({ ...p, documentoUrl }))
+        } catch (err: any) {
+          toast.error(`Arquivo não enviado: ${err?.message || 'erro'} A licença ainda não foi salva.`)
+          return
+        }
+      }
       // Só os campos do tipo escolhido: trocar de Atividade para Outorga não deixa sobra
       const dados = {
         ...form,
+        documentoUrl,
         numero: form.numero.trim(),
         dataValidade: form.dataValidade || null,
         areaPermitida: agua ? null : form.areaPermitida || null,
@@ -116,7 +131,12 @@ export function ModalLicenca({ projetoId, licenca, onClose, onSalvo }: Props) {
             <textarea id="lic-condicionantes" rows={3} value={form.condicionantes} className="input-field resize-none"
               onChange={e => setForm(p => ({ ...p, condicionantes: e.target.value }))} />
           </div>
-          {campo('documentoUrl', 'Link do documento', { placeholder: 'https://…' })}
+          <div>
+            <label htmlFor="lic-arquivo" className="block text-sm font-medium text-gray-700 mb-1.5">Arquivo da licença</label>
+            <input id="lic-arquivo" type="file" accept=".pdf,.jpg,.jpeg,.png,.zip,.doc,.docx" className="block w-full text-sm text-gray-600"
+              onChange={e => setArquivo(e.target.files?.[0] || null)} />
+            {form.documentoUrl && !arquivo && <p className="text-xs text-gray-500 mt-1">Já há um documento. Escolha outro só para substituir.</p>}
+          </div>
         </div>
 
         <div className="px-6 pb-5 pt-3 flex gap-2 flex-shrink-0 border-t border-gray-50">

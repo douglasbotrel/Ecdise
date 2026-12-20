@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { toast } from 'sonner'
+import { ConexaoDrive } from '@/components/ConexaoDrive'
 import { Plus, X, Loader2, Check, ChevronDown, ChevronUp, Trash2, Edit2, ToggleLeft, ToggleRight } from 'lucide-react'
 import { ROLE_LABELS, DEPARTAMENTO_LABELS, MODULOS_POR_ROLE } from '@/lib/utils'
 
@@ -85,7 +86,7 @@ function modulosParaSalvar(role: string, lista: string[]): string | null {
   return igual ? null : JSON.stringify(lista)
 }
 
-type Aba = 'usuarios' | 'hierarquia' | 'servicos' | 'custos'
+type Aba = 'usuarios' | 'hierarquia' | 'servicos' | 'custos' | 'arquivos'
 
 export default function ConfiguracoesPage() {
   const [aba, setAba] = useState<Aba>('usuarios')
@@ -231,7 +232,8 @@ export default function ConfiguracoesPage() {
   useEffect(() => { loadDados() }, [aba])
   // Link do quadro "Para resolver"
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('aba') === 'servicos') setAba('servicos')
+    const pedida = new URLSearchParams(window.location.search).get('aba')
+    if (pedida === 'servicos' || pedida === 'arquivos') setAba(pedida)
   }, [])
 
   async function loadDados() {
@@ -414,6 +416,7 @@ export default function ConfiguracoesPage() {
             { id: 'hierarquia', label: '🏢 Hierarquia' },
             { id: 'servicos',   label: '🌿 Tipos de Serviço' },
             { id: 'custos',     label: '💰 Tipos de Custo' },
+            { id: 'arquivos',   label: '📁 Arquivos' },
           ] as { id: Aba; label: string }[]).map(a => (
             <button key={a.id} onClick={() => setAba(a.id)}
               className={`px-4 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${
@@ -424,6 +427,8 @@ export default function ConfiguracoesPage() {
           ))}
         </div>
       </div>
+
+      {aba === 'arquivos' && <ConexaoDrive />}
 
       {/* ── USUÁRIOS ── */}
       {aba === 'usuarios' && (

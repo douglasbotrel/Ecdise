@@ -1,16 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
-import { prisma } from '@/lib/prisma'
-import { isDriveConfigurado, uploadParaDrive } from '@/lib/gdrive'
+import { EXTENSOES_PERMITIDAS, extensaoPermitida, registrarDocumento } from '@/lib/arquivos'
 import path from 'path'
 import { writeFile, mkdir } from 'fs/promises'
 
-const EXTENSOES_PERMITIDAS = [
-  '.pdf', '.kml', '.kmz',
-  '.jpg', '.jpeg', '.png', '.tif', '.tiff',
-  '.zip', '.xlsx', '.xls', '.xml', '.docx', '.doc',
-]
-
+// POST /api/upload — envio simples, para uso local sem Google Drive.
+// Com o Drive conectado as telas usam /api/upload/iniciar e /api/upload/parte.
 export async function POST(request: NextRequest) {
   try {
     const user = await getCurrentUser()
@@ -27,8 +22,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Nenhum arquivo enviado' }, { status: 400 })
     }
 
-    const nomeArquivo = arquivo.name.toLowerCase()
-    if (!EXTENSOES_PERMITIDAS.some(ext => nomeArquivo.endsWith(ext))) {
+    if (!extensaoPermitida(arquivo.name)) {
       return NextResponse.json({
         error: `Tipo de arquivo não permitido. Use: ${EXTENSOES_PERMITIDAS.join(', ')}`,
       }, { status: 400 })
@@ -41,15 +35,14 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    const drive = isDriveConfigurado()
     // Na Vercel o disco é somente leitura: sem um armazenamento externo não há onde gravar.
-    if (!drive && process.env.VERCEL) {
+    if (process.env.VERCEL) {
       return NextResponse.json({
-        error: 'O envio de arquivos ainda não está ativo: falta configurar o armazenamento. Avise o administrador.',
+        error: 'O envio de arquivos ainda não está ativo: falta conectar o Google Drive. Avise o Administrador.',
       }, { status: 503 })
     }
 
-    // Sem Drive configurado (uso local), salva em public/uploads/
+    // Salva em public/uploads/
     // O nome inclui um componente aleatório (não previsível) além do timestamp —
     // como a pasta é servida publicamente pelo Next.js (sem exigir login para
     // baixar), um nome adivinhável seria a única barreira contra acesso indevido.
@@ -62,44 +55,16 @@ export async function POST(request: NextRequest) {
     const bytes  = await arquivo.arrayBuffer()
     const buffer = Buffer.from(bytes)
 
-    let url = `/uploads/${nomeArquivoFinal}`
-    let driveFileId: string | null = null
-    if (drive) {
-      const projeto = projetoId
-        ? await prisma.projeto.findUnique({ where: { id: projetoId }, select: { codigo: true } })
-        : null
-      const enviado = await uploadParaDrive({
-        buffer, nomeArquivo: nomeArquivoFinal, nomeOriginal: arquivo.name,
-        mimeType: arquivo.type, projetoCodigo: projeto?.codigo || 'SEM-PROJETO', tipo,
-      })
-      url = enviado.url
-      driveFileId = enviado.fileId
-    } else {
-      await mkdir(uploadDir, { recursive: true })
-      await writeFile(path.join(uploadDir, nomeArquivoFinal), buffer)
-    }
+    const url = `/uploads/${nomeArquivoFinal}`
+    await mkdir(uploadDir, { recursive: true })
+    await writeFile(path.join(uploadDir, nomeArquivoFinal), buffer)
 
-    // Registra no banco
-    let documento = null
-    if (projetoId || entidadeId) {
-      const tarefaId   = tipo === 'tarefa'   ? (entidadeId ?? undefined) : undefined
-      const vistoriaId = tipo === 'vistoria' ? (entidadeId ?? undefined) : undefined
-
-      documento = await prisma.documento.create({
-        data: {
-          nome:        arquivo.name,
-          tipo:        arquivo.type || 'application/octet-stream',
-          categoria,
-          url,
-          driveFileId,
-          tamanho:     arquivo.size,
-          ...(projetoId  && { projetoId }),
-          ...(tarefaId   && { tarefaId }),
-          ...(vistoriaId && { vistoriaId }),
-          uploadadoPor: user.id,
-        },
-      })
-    }
+    const documento = projetoId || entidadeId
+      ? await registrarDocumento({
+          nome: arquivo.name, mime: arquivo.type, categoria, url, tamanho: arquivo.size,
+          projetoId, tipo, entidadeId, usuarioId: user.id,
+        })
+      : null
 
     return NextResponse.json({
       url,

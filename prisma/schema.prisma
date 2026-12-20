@@ -683,3 +683,29 @@ model CadastroTeste {
 
   @@map("cadastro_teste")
 }
+
+// ============================================================
+// GOOGLE DRIVE
+// ============================================================
+
+// Conexão com serviço externo. Hoje só há uma linha: id = "google-drive".
+model Integracao {
+  id           String   @id
+  conta        String // e-mail da conta que autorizou
+  credencial   String // token de atualização, cifrado com CREDENCIAIS_KEY
+  erro         String? // preenchido quando a conexão para de funcionar
+  conectadoPor String?
+  conectadoEm  DateTime @default(now())
+
+  @@map("integracoes")
+}
+
+// Pastas já criadas no Drive. Guardar o ID evita duplicar pastas e
+// continua funcionando se alguém renomear ou mover a pasta por lá.
+model PastaDrive {
+  chave    String   @id // raiz | cliente:<id> | projeto:<id> | projeto:<id>:<subpasta>
+  pastaId  String
+  criadoEm DateTime @default(now())
+
+  @@map("pastas_drive")
+}

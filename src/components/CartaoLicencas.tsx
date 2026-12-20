@@ -14,7 +14,7 @@ export function CartaoLicencas({ licencas, onEditar }: { licencas: any[]; onEdit
         {licencas.map(l => {
           const tipo = infoTipo(l.tipo)
           // Só vira link se for endereço de verdade (o campo antigo aceitava qualquer texto)
-          const temLink = /^https?:\/\//i.test(l.documentoUrl || '')
+          const temLink = /^(https?:\/\/|\/api\/arquivos\/|\/uploads\/)/i.test(l.documentoUrl || '')
           return (
             <li key={l.id} className="py-3 first:pt-0 last:pb-0">
               <div className="flex items-center gap-x-4 gap-y-1 flex-wrap text-sm">

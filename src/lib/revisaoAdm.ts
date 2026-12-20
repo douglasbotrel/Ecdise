@@ -25,6 +25,7 @@ export type DadosRevisao = {
   semContrato: ProjetoRef[]
   semResponsavel: ProjetoRef[]
   servicosSemPreco: string[]
+  driveParado: boolean
 }
 
 export const DIAS_SEM_ASSINATURA = 7
@@ -34,6 +35,13 @@ const ref = (p: ProjetoRef) => `${p.codigo} · ${p.nome}`
 
 export function montarRevisao(d: DadosRevisao, agora: Date): ItemRevisao[] {
   const itens: ItemRevisao[] = []
+
+  if (d.driveParado) {
+    itens.push({
+      id: 'drive', titulo: 'Google Drive desconectado', detalhe: 'O envio e a abertura de arquivos estão parados',
+      acao: 'Reconectar', link: '/configuracoes?aba=arquivos',
+    })
+  }
 
   for (const c of d.contratos) {
     if (c.valorTotal <= 0) {
