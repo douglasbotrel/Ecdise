@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
+import { isDriveConfigurado, uploadParaDrive } from '@/lib/gdrive'
 import path from 'path'
 import { writeFile, mkdir } from 'fs/promises'
 
@@ -40,7 +41,15 @@ export async function POST(request: NextRequest) {
       }, { status: 400 })
     }
 
-    // Salva em public/uploads/
+    const drive = isDriveConfigurado()
+    // Na Vercel o disco é somente leitura: sem um armazenamento externo não há onde gravar.
+    if (!drive && process.env.VERCEL) {
+      return NextResponse.json({
+        error: 'O envio de arquivos ainda não está ativo: falta configurar o armazenamento. Avise o administrador.',
+      }, { status: 503 })
+    }
+
+    // Sem Drive configurado (uso local), salva em public/uploads/
     // O nome inclui um componente aleatório (não previsível) além do timestamp —
     // como a pasta é servida publicamente pelo Next.js (sem exigir login para
     // baixar), um nome adivinhável seria a única barreira contra acesso indevido.
@@ -50,13 +59,25 @@ export async function POST(request: NextRequest) {
     const nomeArquivoFinal = `${timestamp}_${aleatorio}_${nomeSanitizado}`
     const uploadDir        = path.join(process.cwd(), 'public', 'uploads')
 
-    await mkdir(uploadDir, { recursive: true })
-
     const bytes  = await arquivo.arrayBuffer()
     const buffer = Buffer.from(bytes)
-    await writeFile(path.join(uploadDir, nomeArquivoFinal), buffer)
 
-    const url = `/uploads/${nomeArquivoFinal}`
+    let url = `/uploads/${nomeArquivoFinal}`
+    let driveFileId: string | null = null
+    if (drive) {
+      const projeto = projetoId
+        ? await prisma.projeto.findUnique({ where: { id: projetoId }, select: { codigo: true } })
+        : null
+      const enviado = await uploadParaDrive({
+        buffer, nomeArquivo: nomeArquivoFinal, nomeOriginal: arquivo.name,
+        mimeType: arquivo.type, projetoCodigo: projeto?.codigo || 'SEM-PROJETO', tipo,
+      })
+      url = enviado.url
+      driveFileId = enviado.fileId
+    } else {
+      await mkdir(uploadDir, { recursive: true })
+      await writeFile(path.join(uploadDir, nomeArquivoFinal), buffer)
+    }
 
     // Registra no banco
     let documento = null
@@ -70,6 +91,7 @@ export async function POST(request: NextRequest) {
           tipo:        arquivo.type || 'application/octet-stream',
           categoria,
           url,
+          driveFileId,
           tamanho:     arquivo.size,
           ...(projetoId  && { projetoId }),
           ...(tarefaId   && { tarefaId }),

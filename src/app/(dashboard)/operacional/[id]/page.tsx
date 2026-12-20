@@ -107,6 +107,7 @@ export default function ProjetoDetalhe() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           projetoId: id,
+          editarExistente: !!projeto?.licenca,
           numero: licencaForm.numero.trim(),
           dataEmissao: licencaForm.dataEmissao,
           dataValidade: licencaForm.dataValidade || null,
@@ -484,6 +485,8 @@ export default function ProjetoDetalhe() {
   if (!projeto) return null
 
   const emOperacional = projeto.etapaPipeline === 'OPERACIONAL'
+  // mesma regra do servidor (módulo Licenças); modulos null = sem restrição
+  const podeLicencas = !!currentUser && (!currentUser.modulos || currentUser.modulos.includes('licencas'))
   const modoGestor   = ROLES_GESTOR.includes(currentUser?.role)
   const souAdmin     = currentUser?.role === 'ADMIN'
   // Gestores podem editar em qualquer etapa válida
@@ -547,7 +550,7 @@ export default function ProjetoDetalhe() {
             </div>
           </div>
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            {modoGestor && (
+            {podeLicencas && (
               <button
                 onClick={abrirModalLicenca}
                 className="flex items-center gap-1.5 px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-sm font-medium transition-colors flex-shrink-0"

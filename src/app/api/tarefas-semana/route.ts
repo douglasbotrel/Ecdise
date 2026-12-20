@@ -86,7 +86,10 @@ export async function GET(request: NextRequest) {
       }),
       // Backlog — condicionantes de licença (plano de ação), ainda não concluídas
       prisma.condicionanteLicenca.findMany({
-        where: { responsavelId: usuarioId, concluida: false },
+        where: {
+          responsavelId: usuarioId, concluida: false,
+          licenca: { OR: [{ projetoId: null }, { projeto: { excluido: false } }] },
+        },
         include: {
           licenca: {
             include: {

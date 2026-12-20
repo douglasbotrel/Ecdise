@@ -1,8 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
+import { podeAcessarModulo } from '@/lib/permissoes'
+import { criarTarefasPadrao } from '@/lib/operacionalServer'
 import { podeAvancar, PROXIMA_ETAPA, ROLES_DIRECAO, ROLES_GESTAO_OPERACIONAL } from '@/lib/pipeline'
 import { credenciaisPublicas, mesclarCredenciais } from '@/lib/credenciais'
+
+const MODULOS_DE_PROJETO = ['comercial', 'clientes', 'contratos', 'financeiro', 'operacional', 'acompanhamento', 'encerramento']
 
 
 async function criarNotificacaoEtapa(etapa: string, projeto: any) {
@@ -157,6 +161,11 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     const user = await getCurrentUser()
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
 
+    // Edita quem tem um módulo de projeto, ou quem tem tarefa neste projeto
+    const podeEditar = MODULOS_DE_PROJETO.some(m => podeAcessarModulo(user, m)) ||
+      (await prisma.tarefa.count({ where: { projetoId: params.id, responsavelId: user.id } })) > 0
+    if (!podeEditar) return NextResponse.json({ error: 'Sem permissão para alterar este projeto' }, { status: 403 })
+
     const body = await request.json()
     const projeto = await prisma.projeto.findUnique({ where: { id: params.id } })
     if (!projeto) return NextResponse.json({ error: 'Projeto não encontrado' }, { status: 404 })
@@ -197,6 +206,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
 
     // Saída de AGUARDANDO_SINAL exige pagamento confirmado, ou motivo quando o contrato não tem valor
     let observacaoSemValor: string | null = null
+    let sinalABaixar: string | null = null
     if (avancarPipeline && !body.liberarSemPagamento && projeto.etapaPipeline === 'AGUARDANDO_SINAL') {
       const contrato = await prisma.contrato.findUnique({
         where: { projetoId: projeto.id },
@@ -211,6 +221,14 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
         observacaoSemValor = `Contrato sem valor liberado para Operacional por ${user.nome || user.email}. Motivo: ${motivo}`
       } else if (!body.dataAprovacao && pagos === 0) {
         return NextResponse.json({ error: 'Confirme o pagamento do sinal (data do pagamento) antes de liberar' }, { status: 400 })
+      } else if (pagos === 0 && contrato) {
+        // Confirmar o sinal por aqui também dá baixa na primeira parcela em aberto
+        const primeira = await prisma.pagamento.findFirst({
+          where: { contratoId: contrato.id, status: { in: ['PENDENTE', 'VENCIDO'] } },
+          orderBy: { numeroParcela: 'asc' },
+          select: { id: true },
+        })
+        sinalABaixar = primeira?.id ?? null
       }
     }
 
@@ -381,6 +399,14 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
         supervisor: { select: { id: true, nome: true } },
       }
     }),
+      ...(sinalABaixar ? [prisma.pagamento.update({
+        where: { id: sinalABaixar },
+        data: {
+          status: 'PAGO',
+          dataPagamento: new Date(body.dataAprovacao),
+          ...(body.formaPagamento && { formaPagamento: body.formaPagamento }),
+        },
+      })] : []),
       ...historicos.map(h => prisma.historicoStatus.create({ data: h })),
     ])
 
@@ -395,46 +421,11 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     //  - EM_EXECUCAO é acionado via tarefas/route.ts (bypass do PATCH) ao 1º check
     // body.gerarTarefas=true permite regenerar para projetos em OPERACIONAL ou EM_EXECUCAO sem tarefas
     const ETAPAS_PODE_GERAR = ['OPERACIONAL', 'EM_EXECUCAO']
-    const forcarGeracao = body.gerarTarefas === true && ETAPAS_PODE_GERAR.includes(projeto.etapaPipeline)
+    const forcarGeracao = body.gerarTarefas === true && ETAPAS_PODE_GERAR.includes(projeto.etapaPipeline) &&
+      (ROLES_GESTAO_OPERACIONAL.includes(user.role) || [projeto.responsavelId, projeto.gestorResponsavelId].includes(user.id))
     if ((novaEtapa === 'OPERACIONAL' && projeto.etapaPipeline !== 'OPERACIONAL') || forcarGeracao) {
       try {
-        // Só cria se o projeto ainda não tem tarefas (evita duplicatas em re-entradas)
-        const tarefasExistentes = await prisma.tarefa.count({ where: { projetoId: params.id } })
-        if (tarefasExistentes === 0) {
-          const servicosRaw = projetoAtualizado.servicosContratados
-          if (servicosRaw) {
-            const nomesServicos: string[] = JSON.parse(servicosRaw)
-            const tiposServico = await prisma.tipoServico.findMany({
-              where: { nome: { in: nomesServicos }, ativo: true },
-              orderBy: { ordem: 'asc' },
-            })
-            const tarefasParaCriar: {
-              projetoId: string; titulo: string; etapa: string | null
-              ordem: number; responsavelId: string | null; status: string; obrigatorio: boolean
-            }[] = []
-            let ordemBase = 0
-            for (const tipo of tiposServico) {
-              if (tipo.tarefasPadrao) {
-                const tasks: { titulo: string; etapa: string; ordem: number }[] = JSON.parse(tipo.tarefasPadrao)
-                for (const t of tasks) {
-                  tarefasParaCriar.push({
-                    projetoId: params.id,
-                    titulo: `[${tipo.nome}] ${t.titulo}`,
-                    etapa: t.etapa || null,
-                    ordem: ordemBase + t.ordem,
-                    responsavelId: projetoAtualizado.responsavelId || null,
-                    status: 'PENDENTE',
-                    obrigatorio: true,
-                  })
-                }
-                ordemBase += tasks.length
-              }
-            }
-            if (tarefasParaCriar.length > 0) {
-              await prisma.tarefa.createMany({ data: tarefasParaCriar })
-            }
-          }
-        }
+        await criarTarefasPadrao(params.id)
       } catch (e) {
         console.error('Erro ao criar tarefas automáticas:', e)
       }

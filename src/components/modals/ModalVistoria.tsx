@@ -4,6 +4,7 @@ import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { useState, useEffect } from 'react'
 import { toast } from 'sonner'
 import { X, Loader2 } from 'lucide-react'
+import { agoraLocal, localParaISO } from '@/lib/utils'
 
 interface ModalVistoriaProps {
   open: boolean
@@ -51,7 +52,7 @@ export function ModalVistoria({ open, onClose, onSalvo, projetoId }: ModalVistor
 
   async function loadDados() {
     const [resProjetos, resUsuarios, resEquipes, resFrota] = await Promise.all([
-      fetch('/api/projetos?limit=100'),
+      fetch('/api/projetos?limit=500'),
       fetch('/api/usuarios?ativo=true'),
       fetch('/api/campo/equipes'),
       fetch('/api/campo/frota'),
@@ -85,9 +86,9 @@ export function ModalVistoria({ open, onClose, onSalvo, projetoId }: ModalVistor
           projetoId:    form.projetoId,
           titulo:       form.titulo || TIPOS_VISTORIA.find(t => t.value === form.tipo)?.label,
           tipo:         form.tipo,
-          dataAgendada: form.dataAgendada,   // data de saída serve como data agendada
-          dataSaida:    form.dataAgendada,
-          dataVolta:    form.dataVolta || null,
+          dataAgendada: localParaISO(form.dataAgendada),   // data de saída serve como data agendada
+          dataSaida:    localParaISO(form.dataAgendada),
+          dataVolta:    localParaISO(form.dataVolta),
           local:        form.local,
           municipio:    form.municipio,
           responsavelId: form.responsavelId || null,
@@ -96,7 +97,11 @@ export function ModalVistoria({ open, onClose, onSalvo, projetoId }: ModalVistor
           observacoes:  form.observacoes,
         }),
       })
-      if (!res.ok) throw new Error()
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        toast.error(d.error || 'Erro ao agendar vistoria')
+        return
+      }
       toast.success('Vistoria agendada com sucesso!')
       onSalvo()
     } catch {
@@ -159,7 +164,7 @@ export function ModalVistoria({ open, onClose, onSalvo, projetoId }: ModalVistor
                 type="datetime-local"
                 value={form.dataAgendada}
                 onChange={e => handleChange('dataAgendada', e.target.value)}
-                min={new Date().toISOString().slice(0, 16)}
+                min={agoraLocal()}
                 className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 text-sm"
                 required
               />
@@ -172,7 +177,7 @@ export function ModalVistoria({ open, onClose, onSalvo, projetoId }: ModalVistor
                 type="datetime-local"
                 value={form.dataVolta}
                 onChange={e => handleChange('dataVolta', e.target.value)}
-                min={form.dataAgendada || new Date().toISOString().slice(0, 16)}
+                min={form.dataAgendada || agoraLocal()}
                 className="w-full px-4 py-2.5 border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-green-500 text-sm"
               />
             </div>

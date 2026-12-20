@@ -1,33 +1,33 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getCurrentUser } from '@/lib/auth'
-import { PODE_GERENCIAR_LICENCAS } from '@/lib/permissoesLicencas'
+import { exigirModulo } from '@/lib/permissoes'
 import { normalizarTipoLicenca, ehTipoAgua } from '@/lib/tiposLicenca'
 
 // GET /api/licencas — lista todas as licenças (vinculadas a projeto ou cadastradas soltas)
 export async function GET(request: NextRequest) {
   try {
-    const user = await getCurrentUser()
-    if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-    if (!PODE_GERENCIAR_LICENCAS.includes(user.role)) {
-      return NextResponse.json({ error: 'Sem permissão' }, { status: 403 })
-    }
+    const auth = await exigirModulo('licencas')
+    if (auth instanceof NextResponse) return auth
+    const user = auth
 
     const { searchParams } = new URL(request.url)
     const search = searchParams.get('search') || ''
 
     const licencas = await prisma.licenca.findMany({
-      where: search
-        ? {
+      where: {
+        AND: [
+          { OR: [{ projetoId: null }, { projeto: { excluido: false } }] },
+          ...(search ? [{
             OR: [
-              { numero: { contains: search, mode: 'insensitive' } },
-              { projeto: { codigo: { contains: search, mode: 'insensitive' } } },
-              { projeto: { imovelNome: { contains: search, mode: 'insensitive' } } },
-              { cliente: { nome: { contains: search, mode: 'insensitive' } } },
-              { projeto: { cliente: { nome: { contains: search, mode: 'insensitive' } } } },
+              { numero: { contains: search, mode: 'insensitive' as const } },
+              { projeto: { codigo: { contains: search, mode: 'insensitive' as const } } },
+              { projeto: { imovelNome: { contains: search, mode: 'insensitive' as const } } },
+              { cliente: { nome: { contains: search, mode: 'insensitive' as const } } },
+              { projeto: { cliente: { nome: { contains: search, mode: 'insensitive' as const } } } },
             ],
-          }
-        : {},
+          }] : []),
+        ],
+      },
       include: {
         projeto: { select: { id: true, codigo: true, imovelNome: true, municipio: true, estado: true, cliente: { select: { id: true, nome: true } } } },
         cliente: { select: { id: true, nome: true } },
@@ -52,11 +52,9 @@ export async function GET(request: NextRequest) {
 // sem ter passado pelo pipeline (não terá código PRJ-00XX).
 export async function POST(request: NextRequest) {
   try {
-    const user = await getCurrentUser()
-    if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-    if (!PODE_GERENCIAR_LICENCAS.includes(user.role)) {
-      return NextResponse.json({ error: 'Sem permissão' }, { status: 403 })
-    }
+    const auth = await exigirModulo('licencas')
+    if (auth instanceof NextResponse) return auth
+    const user = auth
 
     const body = await request.json()
     const {
@@ -78,6 +76,16 @@ export async function POST(request: NextRequest) {
     if (projetoId) {
       projeto = await prisma.projeto.findUnique({ where: { id: projetoId } })
       if (!projeto) return NextResponse.json({ error: 'Projeto não encontrado' }, { status: 404 })
+
+      // Hoje cabe uma licença por projeto: um número diferente só substitui a
+      // existente quando a tela está editando aquela licença.
+      const existente = await prisma.licenca.findUnique({ where: { projetoId }, select: { numero: true } })
+      if (existente && existente.numero !== numero && body.editarExistente !== true) {
+        return NextResponse.json(
+          { error: `Este projeto já tem a licença nº ${existente.numero}. Edite-a, ou cadastre a nova sem vincular ao projeto (informando só o cliente).` },
+          { status: 409 }
+        )
+      }
     }
 
     const dadosBase = {
@@ -97,10 +105,17 @@ export async function POST(request: NextRequest) {
       documentoUrl: documentoUrl || null,
     }
 
+    // Ao atualizar, só mexe no que a tela enviou (telas menores não mandam tudo).
+    // Campo vazio só apaga o valor quando a tela carregou a licença para editar.
+    const dadosUpdate = Object.fromEntries(
+      Object.entries(dadosBase).filter(([campo, valor]) =>
+        body[campo] !== undefined && (valor !== null || body.editarExistente === true))
+    )
+
     const licenca = projetoId
       ? await prisma.licenca.upsert({
           where: { projetoId },
-          update: dadosBase,
+          update: dadosUpdate,
           create: { projetoId, clienteId: clienteId || null, ...dadosBase },
         })
       : await prisma.licenca.create({

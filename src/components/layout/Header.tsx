@@ -15,6 +15,7 @@ interface HeaderProps {
     role: string
     departamento: string
     cargo?: string | null
+    modulos?: string[] | null
   }
 }
 
@@ -233,13 +234,13 @@ export function Header({ onMobileMenuOpen, usuario }: HeaderProps) {
                   <User className="w-4 h-4 text-gray-400" />
                   Meu Perfil
                 </button>
-                <button
+                {(!usuario.modulos || usuario.modulos.includes('configuracoes')) && <button
                   onClick={() => { setDropdownOpen(false); router.push('/configuracoes') }}
                   className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-gray-700 hover:bg-gray-50 transition-colors"
                 >
                   <Settings className="w-4 h-4 text-gray-400" />
                   Configurações
-                </button>
+                </button>}
               </div>
 
               <div className="border-t border-gray-100 py-1">

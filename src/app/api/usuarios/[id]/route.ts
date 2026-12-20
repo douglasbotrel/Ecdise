@@ -39,54 +39,17 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
       return NextResponse.json({ error: 'Sem permissão para editar usuários' }, { status: 403 })
     }
 
-    // Admin não pode desativar a si mesmo
-    if (params.id === user.id && request.method === 'PATCH') {
-      const body = await request.json()
-      if (body.ativo === false) {
-        return NextResponse.json({ error: 'Você não pode desativar sua própria conta' }, { status: 400 })
-      }
+    const body = await request.json()
 
-      // Atualiza campos permitidos
-      const data: any = {}
-      if (body.nome       !== undefined) data.nome = body.nome.trim()
-      if (body.cargo      !== undefined) data.cargo = body.cargo
-      if (body.telefone   !== undefined) data.telefone = body.telefone
-      if (body.role       !== undefined) data.role = body.role
-      if (body.departamento !== undefined) data.departamento = body.departamento
-      if (body.modulosAcesso !== undefined) data.modulosAcesso = body.modulosAcesso
-      if (body.ativo      !== undefined) data.ativo = body.ativo
-
-      // Se trocar senha, valida complexidade
-      if (body.senha) {
-        const erroSenha = validarSenha(body.senha)
-        if (erroSenha) return NextResponse.json({ error: erroSenha }, { status: 400 })
-        data.senha = await hashPassword(body.senha)
-      }
-
-      const usuario = await prisma.usuario.update({
-        where: { id: params.id },
-        data,
-        select: {
-          id: true, nome: true, email: true, cargo: true,
-          role: true, departamento: true, modulosAcesso: true, ativo: true,
-        },
-      })
-
-      await prisma.log.create({
-        data: {
-          usuarioId: user.id,
-          acao: 'EDITAR_USUARIO',
-          entidade: 'Usuario',
-          entidadeId: params.id,
-          detalhes: JSON.stringify({ campos: Object.keys(data) }),
-        },
-      })
-
-      return NextResponse.json({ usuario })
+    if (params.id === user.id && body.ativo === false) {
+      return NextResponse.json({ error: 'Você não pode desativar sua própria conta' }, { status: 400 })
     }
 
-    // Leitura do body para outros casos (quando não é auto-edição)
-    const body = await request.json()
+    const alvo = await prisma.usuario.findUnique({ where: { id: params.id }, select: { role: true } })
+    if (!alvo) return NextResponse.json({ error: 'Usuário não encontrado' }, { status: 404 })
+    if (user.role !== 'ADMIN' && (alvo.role === 'ADMIN' || body.role === 'ADMIN')) {
+      return NextResponse.json({ error: 'Apenas um administrador pode alterar ou promover administradores' }, { status: 403 })
+    }
 
     const data: any = {}
     if (body.nome         !== undefined) data.nome = body.nome.trim()

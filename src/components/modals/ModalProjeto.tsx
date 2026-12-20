@@ -5,6 +5,8 @@ import { toast } from 'sonner'
 import { X, Loader2, Upload, FileText, Trash2, CheckCircle, ArrowRight, DollarSign } from 'lucide-react'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { toInputDate } from '@/lib/utils'
+import { valorDaParcela } from '@/lib/parcelas'
+import { enviarArquivo } from '@/lib/enviarArquivo'
 import { pedirTexto } from '@/components/ui/dialogo'
 
 const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO']
@@ -155,7 +157,7 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
   const [novoCliente, setNovoCliente] = useState(false)
   const carFileInputRef = useRef<HTMLInputElement>(null)
   const [importandoCar, setImportandoCar] = useState(false)
-  const [arquivos, setArquivos] = useState<{ nome: string; url: string; uploading?: boolean }[]>([])
+  const [arquivos, setArquivos] = useState<{ nome: string; url: string; uploading?: boolean; arquivo?: File }[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   const [erros, setErros] = useState<{ cpfCnpj?: string; telefone?: string }>({})
@@ -193,7 +195,7 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
     servicosContratados: [] as string[], valorSinal: '', valorPrestacao: '', numeroPrestacoes: '',
     gestorResponsavelId: '', supervisorId: '',
     // Contrato (setor de contratos)
-    tipoContrato: '', observacoesContrato: '', dataAssinaturaContrato: '', dataVencimentoContrato: '',
+    tipoContrato: '', observacoesContrato: '', dataAssinaturaContrato: '', dataVencimentoContrato: '', valorTotalContrato: '',
     // Financeiro (registro de pagamento)
     dataPagamento: '', formaPagamento: '',
     // Operacional
@@ -222,9 +224,10 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
           observacoesAnalise: projeto.observacoesAnalise || '',
           servicosRecomendados: srec,
           servicosContratados: scon,
-          valorSinal: projeto.valorSinal?.toString() || '',
+          valorTotalContrato: (projeto.contrato?.valorTotal || projeto.valorProposto || '').toString(),
+          valorSinal: (projeto.contrato?.valorSinal ?? projeto.valorSinal ?? '').toString(),
           valorPrestacao: projeto.valorPrestacao?.toString() || '',
-          numeroPrestacoes: projeto.numeroPrestacoes?.toString() || '',
+          numeroPrestacoes: (projeto.contrato?.numeroParcelas ?? projeto.numeroPrestacoes ?? 1).toString(),
           gestorResponsavelId: projeto.gestorResponsavelId || '',
           supervisorId: projeto.supervisorId || '',
           tipoContrato: projeto.contrato?.tipoContrato ||
@@ -241,9 +244,12 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
           responsavelId: projeto.responsavelId || '',
           dataPrazo: projeto.dataPrazo ? toInputDate(projeto.dataPrazo) : '',
         }))
-        if (projeto.documentos) {
-          setArquivos(projeto.documentos.map((d: any) => ({ nome: d.nome, url: d.url })))
-        }
+        // A listagem não traz os documentos: busca os deste projeto (e limpa os do anterior)
+        setArquivos([])
+        fetch(`/api/projetos/${projeto.id}`)
+          .then(r => (r.ok ? r.json() : null))
+          .then(d => setArquivos((d?.projeto?.documentos || []).map((x: any) => ({ nome: x.nome, url: x.url }))))
+          .catch(() => {})
       } else {
         resetForm()
       }
@@ -257,7 +263,7 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
       valorProposto: '', observacoes: '', analistaRapidoId: '', observacoesAnalise: '',
       servicosRecomendados: [], servicosContratados: [], valorSinal: '', valorPrestacao: '',
       numeroPrestacoes: '', gestorResponsavelId: '', supervisorId: '',
-      tipoContrato: '', observacoesContrato: '', dataAssinaturaContrato: '', dataVencimentoContrato: '',
+      tipoContrato: '', observacoesContrato: '', dataAssinaturaContrato: '', dataVencimentoContrato: '', valorTotalContrato: '',
       dataPagamento: '', formaPagamento: '',
       responsavelId: '', dataPrazo: '',
     })
@@ -268,8 +274,8 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
 
   async function loadDados() {
     const [resC, resS, resU] = await Promise.all([
-      fetch('/api/clientes'),
-      fetch('/api/pre-cadastros?tipo=servicos_todos'),
+      fetch('/api/clientes?resumo=true'),
+      fetch('/api/pre-cadastros?tipo=servicos'),
       fetch('/api/usuarios?ativo=true'),
     ])
     if (resC.ok) setClientes((await resC.json()).clientes)
@@ -294,21 +300,21 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
   async function handleUpload(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     if (!file) return
+    // Projeto ainda não existe: guarda o arquivo e envia assim que ele for criado
+    if (!projeto?.id) {
+      setArquivos(prev => [...prev, { nome: file.name, url: '', arquivo: file }])
+      if (fileInputRef.current) fileInputRef.current.value = ''
+      return
+    }
     const novoArquivo = { nome: file.name, url: '', uploading: true }
     setArquivos(prev => [...prev, novoArquivo])
     try {
-      const fd = new FormData()
-      fd.append('arquivo', file)
-      fd.append('categoria', 'SOLICITACAO')
-      if (projeto?.id) fd.append('projetoId', projeto.id)
-      const res = await fetch('/api/upload', { method: 'POST', body: fd })
-      if (!res.ok) throw new Error()
-      const { url } = await res.json()
+      const { url } = await enviarArquivo(file, { categoria: 'SOLICITACAO', projetoId: projeto.id })
       setArquivos(prev => prev.map(a => a.nome === file.name && a.uploading ? { nome: file.name, url } : a))
       toast.success('Arquivo enviado com sucesso')
-    } catch {
+    } catch (err: any) {
       setArquivos(prev => prev.filter(a => !(a.nome === file.name && a.uploading)))
-      toast.error('Erro ao enviar arquivo')
+      toast.error(err?.message || 'Erro ao enviar arquivo')
     }
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
@@ -374,6 +380,11 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
             : 'Serviços e valor total salvos — proposta ainda não fechada com o cliente',
         }
       } else if (modoReal === 'contrato_info') {
+        const vTotal = Number(form.valorTotalContrato) || 0
+        if (vTotal > 0 && (Number(form.valorSinal) || 0) > vTotal) {
+          toast.error('O sinal não pode ser maior que o valor total')
+          return
+        }
         const resContrato = await fetch('/api/contratos', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -383,10 +394,13 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
             dataAssinatura: form.dataAssinaturaContrato || null,
             dataVencimento: form.dataVencimentoContrato || null,
             observacoes: form.observacoesContrato || null,
+            valorTotal: form.valorTotalContrato,
+            valorSinal: form.valorSinal,
+            numeroParcelas: form.numeroPrestacoes || 1,
           }),
         })
         if (!resContrato.ok) {
-          toast.error('Erro ao salvar dados do contrato')
+          toast.error((await resContrato.json().catch(() => ({}))).error || 'Erro ao salvar dados do contrato')
           setLoading(false)
           return
         }
@@ -415,6 +429,7 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
           if (!form.dataPagamento) { toast.error('Informe a data do pagamento'); setLoading(false); return }
           payload = {
             dataAprovacao: form.dataPagamento,
+            formaPagamento: form.formaPagamento || undefined,
             avancarPipeline: true,
             observacaoTransicao: `Sinal recebido em ${form.dataPagamento} — projeto liberado para área técnica`,
           }
@@ -448,6 +463,18 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
       })
 
       if (!res.ok) { toast.error((await res.json()).error || 'Erro ao salvar'); return }
+
+      if (modoReal === 'criar') {
+        const pendentes = arquivos.filter(a => a.arquivo)
+        const criado = pendentes.length > 0 ? (await res.json()).projeto : null
+        for (const a of pendentes) {
+          try {
+            await enviarArquivo(a.arquivo!, { categoria: 'SOLICITACAO', projetoId: criado.id })
+          } catch (err: any) {
+            toast.error(`Projeto criado, mas "${a.nome}" não foi enviado: ${err?.message || 'erro'}`)
+          }
+        }
+      }
 
       const msgs: Record<string, string> = {
         criar:         '✅ Projeto criado! Analista notificado.',
@@ -855,7 +882,7 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
                 className="border-2 border-dashed border-gray-200 rounded-xl p-4 text-center cursor-pointer hover:border-green-400 hover:bg-green-50 transition-colors">
                 <Upload className="w-6 h-6 text-gray-400 mx-auto mb-1" />
                 <p className="text-sm text-gray-500">Clique para enviar arquivo</p>
-                <p className="text-xs text-gray-400 mt-0.5">PDF, KML, KMZ, imagens, ZIP — máx. 50MB</p>
+                <p className="text-xs text-gray-400 mt-0.5">PDF, KML, KMZ, imagens, ZIP</p>
               </div>
               <input ref={fileInputRef} type="file" className="hidden" onChange={handleUpload}
                 accept=".pdf,.kml,.kmz,.jpg,.jpeg,.png,.tif,.tiff,.zip,.xlsx,.xls,.xml" />
@@ -1038,6 +1065,27 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
               </div>
               <p className="text-xs text-gray-400 mt-1 pl-1">
                 Tipo de serviço: <strong>{projeto?.tipoServico}</strong> — definido pela equipe comercial, não editável aqui.
+              </p>
+            </div>
+
+            <div>
+              <div className="grid grid-cols-3 gap-3">
+                {([
+                  ['valorTotalContrato', 'Valor total (R$)', '0.01'],
+                  ['valorSinal', 'Sinal (R$)', '0.01'],
+                  ['numeroPrestacoes', 'Nº de parcelas', '1'],
+                ] as const).map(([campo, label, passo]) => (
+                  <div key={campo}>
+                    <label htmlFor={campo} className="block text-sm font-medium text-gray-700 mb-1.5">{label}</label>
+                    <input id={campo} type="number" min={campo === 'numeroPrestacoes' ? 1 : 0} step={passo}
+                      value={form[campo]} onChange={e => set(campo, e.target.value)} className="input-field" />
+                  </div>
+                ))}
+              </div>
+              <p className="text-xs text-gray-500 mt-1.5 pl-1">
+                {Number(form.valorTotalContrato) > 0
+                  ? `Sinal + ${form.numeroPrestacoes || 1} parcela(s) de ${valorDaParcela(Number(form.valorTotalContrato), Number(form.valorSinal) || 0, Number(form.numeroPrestacoes) || 1).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} — as cobranças são geradas no Financeiro.`
+                  : '⚠️ Sem valor, nenhuma cobrança é gerada e a liberação para o Operacional exigirá um motivo.'}
               </p>
             </div>
 

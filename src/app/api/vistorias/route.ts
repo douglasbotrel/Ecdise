@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
+import { exigirModulo } from '@/lib/permissoes'
 
 export async function GET(request: NextRequest) {
   try {
@@ -59,8 +60,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getCurrentUser()
-    if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
+    const auth = await exigirModulo('campo', 'tecnico', 'operacional')
+    if (auth instanceof NextResponse) return auth
+    const user = auth
 
     const body = await request.json()
     const {
@@ -72,8 +74,19 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Projeto e data são obrigatórios' }, { status: 400 })
     }
 
-    const vistoria = await prisma.vistoria.create({
-      data: {
+    // Reagendar a visita de uma tarefa: cada tarefa tem uma vistoria vinculada.
+    // Se ela ainda não aconteceu, atualiza a mesma; se já foi feita, fica no
+    // histórico sem o vínculo e a tarefa passa a apontar para a nova.
+    const anterior = tarefaId ? await prisma.vistoria.findUnique({ where: { tarefaId } }) : null
+    const reaproveitar = !!anterior && ['AGENDADA', 'ADIADA', 'CANCELADA'].includes(anterior.status)
+    if (anterior?.status === 'EM_ANDAMENTO') {
+      return NextResponse.json({ error: 'A vistoria desta tarefa já está em andamento' }, { status: 409 })
+    }
+    if (anterior && !reaproveitar) {
+      await prisma.vistoria.update({ where: { id: anterior.id }, data: { tarefaId: null } })
+    }
+
+    const dados = {
         projetoId,
         tarefaId: tarefaId || null,
         titulo: titulo || 'Vistoria de Campo',
@@ -90,15 +103,17 @@ export async function POST(request: NextRequest) {
         frota,
         observacoes,
         status: 'AGENDADA',
-      },
-      include: {
-        responsavel: { select: { id: true, nome: true } },
-        projeto: { select: { id: true, codigo: true } },
-      }
-    })
+    }
+    const include = {
+      responsavel: { select: { id: true, nome: true } },
+      projeto: { select: { id: true, codigo: true } },
+    }
+    const vistoria = reaproveitar
+      ? await prisma.vistoria.update({ where: { id: anterior!.id }, data: { ...dados, dataRealizada: null }, include })
+      : await prisma.vistoria.create({ data: dados, include })
 
     await prisma.log.create({
-      data: { usuarioId: user.id, acao: 'CRIAR_VISTORIA', entidade: 'Vistoria', entidadeId: vistoria.id }
+      data: { usuarioId: user.id, acao: reaproveitar ? 'REAGENDAR_VISTORIA' : 'CRIAR_VISTORIA', entidade: 'Vistoria', entidadeId: vistoria.id }
     })
 
     return NextResponse.json({ vistoria }, { status: 201 })

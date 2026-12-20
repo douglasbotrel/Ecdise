@@ -1,20 +1,23 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getCurrentUser } from '@/lib/auth'
+import { exigirModulo } from '@/lib/permissoes'
+import { montarParcelas, numeroOuNulo, somaParcelas, temRecebimento, valorDaParcela } from '@/lib/parcelas'
+import { hojeDataPura } from '@/lib/indicadores'
 
 export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const user = await getCurrentUser()
-    if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
+    const auth = await exigirModulo('contratos')
+    if (auth instanceof NextResponse) return auth
+    const user = auth
 
     const body = await request.json()
     const {
       statusContrato, arquivoUrl, dataAssinatura, observacoes,
       // Campos editáveis pós-assinatura (complementação de dados)
-      tipoContrato, valorTotal, valorSinal, numeroParcelas, valorParcela, dataVencimento,
+      tipoContrato, valorTotal, valorSinal, numeroParcelas, dataVencimento,
     } = body
 
-    const contrato = await prisma.contrato.findUnique({ where: { id: params.id } })
+    const contrato = await prisma.contrato.findUnique({ where: { id: params.id }, include: { pagamentos: true } })
     if (!contrato) return NextResponse.json({ error: 'Contrato não encontrado' }, { status: 404 })
 
     const updateData: any = {}
@@ -24,22 +27,35 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     if (observacoes !== undefined) updateData.observacoes = observacoes
     // Campos complementares editáveis
     if (tipoContrato !== undefined) updateData.tipoContrato = tipoContrato
-    if (valorTotal !== undefined) updateData.valorTotal = parseFloat(String(valorTotal)) || contrato.valorTotal
-    if (valorSinal !== undefined) updateData.valorSinal = parseFloat(String(valorSinal)) || contrato.valorSinal
-    if (numeroParcelas !== undefined) updateData.numeroParcelas = parseInt(String(numeroParcelas)) || contrato.numeroParcelas
-    if (valorParcela !== undefined) updateData.valorParcela = parseFloat(String(valorParcela)) || contrato.valorParcela
     if (dataVencimento !== undefined) updateData.dataVencimento = dataVencimento ? new Date(dataVencimento) : null
-    // Recalcula valorRestante se valores financeiros mudaram
-    if (valorTotal !== undefined || valorSinal !== undefined) {
-      const vTotal = updateData.valorTotal ?? contrato.valorTotal ?? 0
-      const vSinal = updateData.valorSinal ?? contrato.valorSinal ?? 0
-      updateData.valorRestante = Math.max(0, vTotal - vSinal)
-    }
 
-    // Detecta se ADM está definindo valor pela primeira vez (contrato criado sem valor)
-    const eraSeValor = !contrato.valorTotal || contrato.valorTotal <= 0
-    const novoVTotal = updateData.valorTotal ?? 0
-    const gerarParcelas = eraSeValor && novoVTotal > 0
+    // Valores: campo ausente mantém o atual; 0 é um valor válido (ex.: sem sinal)
+    let parcelasGeradas = false
+    let aviso: string | null = null
+    if (valorTotal !== undefined || valorSinal !== undefined || numeroParcelas !== undefined) {
+      const vTotal = numeroOuNulo(valorTotal) ?? contrato.valorTotal ?? 0
+      const vSinal = numeroOuNulo(valorSinal) ?? contrato.valorSinal ?? 0
+      const nParcelas = Math.max(1, Math.trunc(numeroOuNulo(numeroParcelas) ?? contrato.numeroParcelas ?? 1))
+      if (vTotal < 0 || vSinal < 0 || (vTotal > 0 && vSinal > vTotal) || nParcelas > 120) {
+        return NextResponse.json({ error: 'Confira os valores: sinal entre zero e o total, e no máximo 120 parcelas.' }, { status: 400 })
+      }
+      updateData.valorTotal = vTotal
+      updateData.valorSinal = vSinal
+      updateData.numeroParcelas = nParcelas
+      updateData.valorParcela = valorDaParcela(vTotal, vSinal, nParcelas)
+      updateData.valorRestante = Math.max(0, vTotal - vSinal)
+
+      // Refaz as parcelas quando os valores mudam (ou quando as gravadas não somam o total)
+      const mudou = contrato.valorTotal !== vTotal || contrato.valorSinal !== vSinal ||
+        contrato.numeroParcelas !== nParcelas || Math.abs(somaParcelas(contrato.pagamentos) - vTotal) > 0.009
+      if (mudou && temRecebimento(contrato.pagamentos)) {
+        aviso = 'Valores do contrato salvos, mas as parcelas não foram refeitas porque já há recebimento registrado.'
+      } else if (mudou) {
+        const dataBase = updateData.dataAssinatura ?? contrato.dataAssinatura ?? hojeDataPura()
+        updateData.pagamentos = { deleteMany: {}, create: montarParcelas(vTotal, vSinal, nParcelas, dataBase) }
+        parcelasGeradas = vTotal > 0
+      }
+    }
 
     // Se validando assinatura, avança para ASSINADO e notifica analistas
     if (statusContrato === 'ASSINADO') {
@@ -78,11 +94,21 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     }
 
     // Se desistência, atualiza pipeline do projeto para base de dados
-    if (statusContrato === 'DESISTENCIA') {
-      await prisma.projeto.update({
-        where: { id: contrato.projetoId },
-        data: { etapaPipeline: 'CANCELADO', statusComercial: 'RECUSADO' },
-      })
+    if (statusContrato === 'DESISTENCIA' && contrato.statusContrato !== 'DESISTENCIA') {
+      const projeto = await prisma.projeto.findUnique({ where: { id: contrato.projetoId }, select: { etapaPipeline: true } })
+      await prisma.$transaction([
+        prisma.projeto.update({
+          where: { id: contrato.projetoId },
+          data: { etapaPipeline: 'CANCELADO', statusComercial: 'RECUSADO' },
+        }),
+        prisma.historicoStatus.create({
+          data: {
+            projetoId: contrato.projetoId, usuarioId: user.id, campo: 'etapaPipeline',
+            statusAnterior: projeto?.etapaPipeline, statusNovo: 'CANCELADO',
+            observacao: `Desistência do cliente registrada no contrato ${contrato.codigo}`,
+          },
+        }),
+      ])
     }
 
     const contratoAtualizado = await prisma.contrato.update({
@@ -90,54 +116,17 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
       data: updateData,
     })
 
-    // Se está definindo valor pela primeira vez, gera os registros de pagamento
-    if (gerarParcelas) {
-      const vSinalFinal   = updateData.valorSinal     ?? contrato.valorSinal     ?? 0
-      const vParcelaFinal = updateData.valorParcela   ?? contrato.valorParcela   ?? 0
-      const nParcelasFinal= updateData.numeroParcelas ?? contrato.numeroParcelas ?? 1
-      const dataRef       = updateData.dataAssinatura ?? contrato.dataAssinatura ?? new Date()
-
-      if (vSinalFinal > 0) {
-        await prisma.pagamento.create({
-          data: {
-            contratoId: contrato.id,
-            tipo: 'SINAL',
-            descricao: 'Sinal / Entrada',
-            valor: vSinalFinal,
-            dataVencimento: dataRef,
-            numeroParcela: 0,
-            status: 'PENDENTE',
-          },
-        })
-      }
-      for (let i = 1; i <= nParcelasFinal; i++) {
-        const venc = new Date(dataRef)
-        venc.setMonth(venc.getMonth() + i)
-        await prisma.pagamento.create({
-          data: {
-            contratoId: contrato.id,
-            tipo: i === nParcelasFinal ? 'PAGAMENTO_FINAL' : 'PARCELA',
-            descricao: i === nParcelasFinal ? 'Pagamento Final' : `Parcela ${i}/${nParcelasFinal}`,
-            valor: vParcelaFinal,
-            dataVencimento: venc,
-            numeroParcela: i,
-            status: 'PENDENTE',
-          },
-        })
-      }
-    }
-
     await prisma.log.create({
       data: {
         usuarioId: user.id,
         acao: 'ATUALIZAR_CONTRATO',
         entidade: 'Contrato',
         entidadeId: params.id,
-        detalhes: JSON.stringify({ statusContrato, campos: Object.keys(updateData), parcelasGeradas: gerarParcelas }),
+        detalhes: JSON.stringify({ statusContrato, campos: Object.keys(updateData), parcelasGeradas }),
       },
     })
 
-    return NextResponse.json({ contrato: contratoAtualizado, parcelasGeradas: gerarParcelas })
+    return NextResponse.json({ contrato: contratoAtualizado, parcelasGeradas, aviso })
   } catch (error) {
     console.error('Erro ao atualizar contrato:', error)
     return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
@@ -146,8 +135,8 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const user = await getCurrentUser()
-    if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
+    const auth = await exigirModulo('contratos')
+    if (auth instanceof NextResponse) return auth
 
     const contrato = await prisma.contrato.findUnique({
       where: { id: params.id },

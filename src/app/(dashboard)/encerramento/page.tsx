@@ -26,7 +26,7 @@ function valorAutomatico(projeto: any, itemId: string): boolean {
     case 'contrato_assinado':
       return ['ASSINADO', 'ATIVO', 'FINALIZADO'].includes(projeto.contrato?.statusContrato)
     case 'pagamento_quitado':
-      return projeto.contrato != null && Number(projeto.contrato.valorRestante ?? projeto.contrato.valorTotal) <= 0
+      return projeto.contrato?.quitado === true // calculado no servidor a partir das parcelas
     case 'protocolo_emitido':
       return !!projeto.protocoloData || !!projeto.licenca
     default:

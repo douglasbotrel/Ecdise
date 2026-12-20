@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
-import { PODE_GERENCIAR_LICENCAS } from '@/lib/permissoesLicencas'
+import { podeAcessarModulo } from '@/lib/permissoes'
 
 // POST /api/condicionantes-licenca — adiciona um item ao plano de ação de uma licença
 export async function POST(request: NextRequest) {
   try {
     const user = await getCurrentUser()
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-    if (!PODE_GERENCIAR_LICENCAS.includes(user.role)) {
+    if (!podeAcessarModulo(user, 'licencas')) {
       return NextResponse.json({ error: 'Sem permissão' }, { status: 403 })
     }
 
@@ -70,10 +70,10 @@ export async function PATCH(request: NextRequest) {
     const apenasAcaoDoResponsavel =
       (concluida !== undefined || nota !== undefined) &&
       descricao === undefined && comoSeraFeito === undefined && responsavelId === undefined && prazo === undefined
-    if (!apenasAcaoDoResponsavel && !PODE_GERENCIAR_LICENCAS.includes(user.role)) {
+    if (!apenasAcaoDoResponsavel && !podeAcessarModulo(user, 'licencas')) {
       return NextResponse.json({ error: 'Sem permissão para editar este item' }, { status: 403 })
     }
-    if (apenasAcaoDoResponsavel && atual.responsavelId !== user.id && !PODE_GERENCIAR_LICENCAS.includes(user.role)) {
+    if (apenasAcaoDoResponsavel && atual.responsavelId !== user.id && !podeAcessarModulo(user, 'licencas')) {
       return NextResponse.json({ error: 'Sem permissão' }, { status: 403 })
     }
 

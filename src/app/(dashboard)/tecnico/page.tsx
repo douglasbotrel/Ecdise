@@ -6,7 +6,7 @@ import {
   MapPin, Calendar, Plus, Loader2, CheckCircle2,
   Clock, ChevronDown, ChevronUp, Navigation
 } from 'lucide-react'
-import { formatCurrency, formatDataPura } from '@/lib/utils'
+import { agoraLocal, formatCurrency, formatDataPura, localParaISO } from '@/lib/utils'
 
 const TIPO_GASTO_LABELS: Record<string, string> = {
   ALIMENTACAO: '🍽️ Alimentação', HOSPEDAGEM: '🏨 Hospedagem',
@@ -52,7 +52,7 @@ export default function TecnicoPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           status: 'EM_ANDAMENTO',
-          dataSaida: s.dataSaida || new Date().toISOString(),
+          dataSaida: localParaISO(s.dataSaida) || new Date().toISOString(),
           kmSaida: s.km || undefined,
         }),
       })
@@ -288,7 +288,7 @@ function VistoriaCard({ v, expandido, setExpandido, salvando, saidas, setSaidas,
                 <div>
                   <label className="block text-xs text-gray-500 mb-1">Data/Hora de saída</label>
                   <input type="datetime-local"
-                    defaultValue={new Date().toISOString().slice(0, 16)}
+                    defaultValue={agoraLocal()}
                     onChange={e => setSaidas((p: any) => ({ ...p, [v.id]: { ...s, dataSaida: e.target.value } }))}
                     className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-sm" />
                 </div>

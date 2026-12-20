@@ -9,7 +9,7 @@ import { ptBR } from 'date-fns/locale'
 // 21h. dataPura() reinterpreta esses valores como a data do calendário local.
 export function dataPura(date: Date | string | null | undefined): Date | null {
   if (!date) return null
-  if (typeof date === "string" && /^d{4}-d{2}-d{2}$/.test(date)) {
+  if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
     const [y, m, d] = date.split("-").map(Number)
     return new Date(y, m - 1, d)
   }
@@ -27,6 +27,17 @@ export function toInputDate(date: Date | string | null | undefined): string {
   if (!d) return ""
   const p = (n: number) => String(n).padStart(2, "0")
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+}
+
+// Para <input type="datetime-local">: o campo trabalha na hora local, sem fuso.
+export function agoraLocal(): string {
+  const d = new Date()
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16)
+}
+
+// Valor do campo datetime-local → instante real (o servidor roda em UTC e erraria 3 horas).
+export function localParaISO(valor: string | null | undefined): string | null {
+  return valor ? new Date(valor).toISOString() : null
 }
 
 // Hoje no fuso de São Paulo, como "yyyy-mm-dd" (vale também no servidor, que roda em UTC).

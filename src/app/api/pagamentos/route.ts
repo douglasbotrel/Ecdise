@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { exigirModulo } from '@/lib/permissoes'
 import { hojeDataPura, resumoPagamentos } from '@/lib/indicadores'
+import { liberarParaOperacional } from '@/lib/operacionalServer'
 import { FILTRO_PAGAMENTO_COBRAVEL } from '@/lib/indicadoresDb'
 
 export async function GET(request: NextRequest) {
@@ -104,6 +105,9 @@ export async function PATCH(request: NextRequest) {
 
     if (valorRecebido !== undefined && valorRecebido !== null) {
       valorRecebidoFinal = Number(valorRecebido)
+      if (!Number.isFinite(valorRecebidoFinal) || valorRecebidoFinal <= 0) {
+        return NextResponse.json({ error: 'Informe um valor recebido maior que zero' }, { status: 400 })
+      }
       if (valorRecebidoFinal < pagamentoAtual.valor) {
         statusEfetivo  = 'PARCIAL'
         residualCalc   = pagamentoAtual.valor - valorRecebidoFinal
@@ -120,6 +124,9 @@ export async function PATCH(request: NextRequest) {
       return NextResponse.json({ error: 'Apenas ADM pode aprovar ajustes.' }, { status: 403 })
     }
 
+    // Pago por inteiro ou reaberto: não pode sobrar valor parcial/data do estado anterior
+    const limpar = statusEfetivo === 'PAGO' || statusEfetivo === 'PENDENTE'
+
     // Atualiza pagamento
     const pagamento = await prisma.pagamento.update({
       where: { id },
@@ -131,6 +138,8 @@ export async function PATCH(request: NextRequest) {
         ...(observacoes    !== undefined && { observacoes }),
         ...(statusEfetivo === 'PAGO' && !dataPagamento && { dataPagamento: new Date() }),
         ...(statusEfetivo === 'PARCIAL' && !dataPagamento && { dataPagamento: new Date() }),
+        ...(limpar && { valorRecebido: null, residual: null }),
+        ...(statusEfetivo === 'PENDENTE' && { dataPagamento: null }),
         ...(valorRecebidoFinal !== undefined && { valorRecebido: valorRecebidoFinal }),
         ...(residualCalc       !== undefined && { residual: residualCalc }),
         ...(motivoAjuste       !== undefined && { motivoAjuste }),
@@ -154,98 +163,13 @@ export async function PATCH(request: NextRequest) {
       statusEfetivo === 'PAGO' &&
       pagamentoAtual.contrato?.projeto?.etapaPipeline === 'AGUARDANDO_SINAL'
     ) {
-      const contrato  = pagamentoAtual.contrato
-      const projeto   = contrato.projeto
-      const projetoId = contrato.projetoId
-
-      // Conta quantos PAGO este contrato já tinha antes desta atualização
-      const pagosAntesCount = await prisma.pagamento.count({
-        where: { contratoId: contrato.id, status: 'PAGO' },
+      const projeto = pagamentoAtual.contrato.projeto
+      const liberou = await liberarParaOperacional(projeto.id, user.id, {
+        observacao: 'Pagamento confirmado pelo financeiro',
+        titulo: '🚀 Projeto liberado para execução',
+        mensagem: `Projeto ${projeto.codigo} teve sinal confirmado. Acesse Operacional para definir prazos e responsáveis.`,
       })
-
-      // pagosAntesCount === 1 significa que só este (que acabou de virar PAGO) existe
-      if (pagosAntesCount === 1) {
-
-        // 1. Avança pipeline
-        await prisma.projeto.update({
-          where: { id: projetoId },
-          data: { etapaPipeline: 'OPERACIONAL', dataAprovacao: new Date() },
-        })
-
-        // 2. Identifica serviços contratados
-        let nomesServicos: string[] = []
-        try {
-          const raw = contrato.servicosContratados || projeto.servicosContratados || '[]'
-          nomesServicos = JSON.parse(raw as string)
-        } catch {}
-
-        // 3. Busca TipoServico e cria tarefas
-        if (nomesServicos.length > 0) {
-          const tiposServico = await prisma.tipoServico.findMany({
-            where: { nome: { in: nomesServicos } },
-            orderBy: { ordem: 'asc' },
-          })
-
-          let ordem = 1
-          for (const ts of tiposServico) {
-            let tarefasPadrao: string[] = []
-            try { tarefasPadrao = JSON.parse(ts.tarefasPadrao || '[]') } catch {}
-
-            for (const item of tarefasPadrao) {
-              const titulo = typeof item === 'string' ? item : (item as any).titulo
-              if (!titulo) continue
-              await prisma.tarefa.create({
-                data: {
-                  projetoId,
-                  titulo,
-                  etapa: ts.nome,
-                  ordem: ordem++,
-                },
-              })
-            }
-          }
-        }
-
-        // 4. Notifica apenas o(s) gestor(es) responsável(eis) pelo projeto
-        const projetoCompleto = await prisma.projeto.findUnique({
-          where: { id: projetoId },
-          select: { gestorResponsavelId: true, supervisorId: true },
-        })
-
-        const idsResponsaveis = [
-          projetoCompleto?.gestorResponsavelId,
-          projetoCompleto?.supervisorId,
-        ].filter(Boolean) as string[]
-
-        let destinatariosIds: string[] = idsResponsaveis
-        if (destinatariosIds.length === 0) {
-          const fallback = await prisma.usuario.findMany({
-            where: { ativo: true, role: { in: ['ADMIN', 'GESTOR_GERAL'] } },
-            select: { id: true },
-          })
-          destinatariosIds = fallback.map(u => u.id)
-        }
-
-        destinatariosIds = Array.from(new Set(destinatariosIds))
-
-        if (destinatariosIds.length > 0) {
-          await prisma.notificacao.createMany({
-            data: destinatariosIds.map(uid => ({
-              usuarioId: uid,
-              titulo: '🚀 Projeto liberado para execução',
-              mensagem: `Projeto ${projeto.codigo} teve sinal confirmado. Acesse Operacional para definir prazos e responsáveis.`,
-              tipo: 'sucesso',
-              link: `/operacional/${projetoId}`,
-            })),
-          })
-        }
-
-        return NextResponse.json({
-          pagamento,
-          avancouPipeline: true,
-          novaEtapa: 'OPERACIONAL',
-        })
-      }
+      if (liberou) return NextResponse.json({ pagamento, avancouPipeline: true, novaEtapa: 'OPERACIONAL' })
     }
 
     return NextResponse.json({ pagamento, avancouPipeline: false })

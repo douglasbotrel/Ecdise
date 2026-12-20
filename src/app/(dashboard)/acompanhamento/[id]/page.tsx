@@ -99,6 +99,7 @@ export default function AcompanhamentoDetalhe() {
   const [erroProcessos, setErroProcessos] = useState<string | null>(null)
   const [movendoId, setMovendoId] = useState<string | null>(null)
   const [souDirecao, setSouDirecao] = useState(false)
+  const [podeLicencas, setPodeLicencas] = useState(false)
 
   const carregarProcessos = useCallback(async () => {
     try {
@@ -112,7 +113,11 @@ export default function AcompanhamentoDetalhe() {
 
   useEffect(() => {
     fetch('/api/auth/me').then(r => r.json())
-      .then(d => setSouDirecao(['ADMIN', 'GESTOR_GERAL'].includes((d.usuario || d)?.role)))
+      .then(d => {
+        const u = d.usuario || d
+        setSouDirecao(['ADMIN', 'GESTOR_GERAL'].includes(u?.role))
+        setPodeLicencas(!!u && (!u.modulos || u.modulos.includes('licencas')))
+      })
       .catch(() => {})
   }, [])
 
@@ -423,6 +428,7 @@ export default function AcompanhamentoDetalhe() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           projetoId: id,
+          editarExistente: !!projeto?.licenca,
           numero: licencaForm.numero.trim(),
           dataEmissao: licencaForm.dataEmissao,
           dataValidade: licencaForm.dataValidade || null,
@@ -697,7 +703,7 @@ export default function AcompanhamentoDetalhe() {
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            {!licenciado && (
+            {!licenciado && podeLicencas && (
               <button
                 onClick={abrirModalLicenca}
                 className="flex items-center justify-center gap-2 px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-semibold transition-colors flex-1 sm:flex-none"
@@ -1002,12 +1008,12 @@ export default function AcompanhamentoDetalhe() {
             <h3 className="font-semibold text-gray-900 flex items-center gap-2">
               <Award className="w-4 h-4 text-green-600" /> Licença
             </h3>
-            <button
+            {podeLicencas && <button
               onClick={abrirModalLicenca}
               className="text-xs text-green-600 hover:text-green-700 font-medium"
             >
               Editar
-            </button>
+            </button>}
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>

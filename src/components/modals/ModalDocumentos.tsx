@@ -4,6 +4,7 @@ import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { useState, useEffect, useRef } from 'react'
 import { toast } from 'sonner'
 import { X, Upload, FileText, Trash2, ExternalLink, Loader2, FolderOpen } from 'lucide-react'
+import { enviarArquivo } from '@/lib/enviarArquivo'
 import { confirmar } from '@/components/ui/dialogo'
 
 const CATEGORIAS = [
@@ -58,7 +59,7 @@ export function ModalDocumentos({ open, onClose, projeto }: ModalDocumentosProps
       const res = await fetch(`/api/projetos/${projeto.id}`)
       if (!res.ok) throw new Error()
       const data = await res.json()
-      setDocumentos(data.documentos || [])
+      setDocumentos(data.projeto?.documentos || [])
     } catch {
       toast.error('Erro ao carregar documentos')
     } finally {
@@ -71,15 +72,8 @@ export function ModalDocumentos({ open, onClose, projeto }: ModalDocumentosProps
     if (!file) return
     setUploading(true)
     try {
-      const fd = new FormData()
-      fd.append('arquivo', file)
-      fd.append('projetoId', projeto.id)
-      fd.append('categoria', categoriaSelecionada)
-      fd.append('tipo', 'documento')
-      const res = await fetch('/api/upload', { method: 'POST', body: fd })
-      const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'Erro')
-      toast.success(`"${file.name}" enviado para o Drive!`)
+      await enviarArquivo(file, { projetoId: projeto.id, categoria: categoriaSelecionada, tipo: 'documento' })
+      toast.success(`"${file.name}" enviado!`)
       await carregarDocumentos()
     } catch (err: any) {
       toast.error(err.message || 'Erro ao enviar arquivo')
@@ -93,7 +87,11 @@ export function ModalDocumentos({ open, onClose, projeto }: ModalDocumentosProps
     if (!(await confirmar({ titulo: `Excluir "${nome}"?`, textoConfirmar: 'Excluir', perigo: true }))) return
     try {
       const res = await fetch(`/api/documentos/${docId}`, { method: 'DELETE' })
-      if (!res.ok) throw new Error()
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        toast.error(d.error || 'Erro ao excluir documento')
+        return
+      }
       toast.success('Documento excluído')
       setDocumentos(prev => prev.filter(d => d.id !== docId))
     } catch {
@@ -167,7 +165,7 @@ export function ModalDocumentos({ open, onClose, projeto }: ModalDocumentosProps
               accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.doc,.docx,.xlsx,.xls,.zip,.xml,.kml,.kmz"
             />
           </div>
-          <p className="text-xs text-gray-400 mt-1.5">PDF, imagens, Word, Excel, ZIP, KML — máx. 50 MB</p>
+          <p className="text-xs text-gray-400 mt-1.5">PDF, imagens, Word, Excel, ZIP, KML</p>
         </div>
 
         {/* Filtro por categoria */}
@@ -232,13 +230,13 @@ export function ModalDocumentos({ open, onClose, projeto }: ModalDocumentosProps
                             )}
                           </div>
                         </div>
-                        <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                        <div className="flex items-center gap-1 sm:opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
                           <a
                             href={doc.url}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="p-1.5 text-gray-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition-colors"
-                            title="Abrir no Drive"
+                            title="Abrir"
                           >
                             <ExternalLink className="w-4 h-4" />
                           </a>
@@ -262,7 +260,7 @@ export function ModalDocumentos({ open, onClose, projeto }: ModalDocumentosProps
         {/* Footer */}
         <div className="px-6 py-3 border-t border-gray-100 flex items-center justify-between">
           <span className="text-xs text-gray-400">
-            {documentos.length} documento(s) · arquivos no Google Drive
+            {documentos.length} documento(s)
           </span>
           <button onClick={onClose} className="text-sm px-4 py-2 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl font-medium transition-colors">
             Fechar

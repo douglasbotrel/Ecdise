@@ -25,11 +25,15 @@ export async function GET(request: NextRequest) {
     if (departamento) where.departamento = departamento
     if (ativo !== null && ativo !== undefined) where.ativo = ativo === 'true'
 
+    // Módulos e telefone só para quem administra usuários (a tela de edição depende deles)
+    const administra = hasPermission(user.role, 'GESTOR_GERAL')
+
     const usuarios = await prisma.usuario.findMany({
       where,
       select: {
         id: true, nome: true, email: true, cargo: true,
         role: true, departamento: true, ativo: true, criadoEm: true,
+        ...(administra && { telefone: true, modulosAcesso: true }),
         _count: { select: { projetosResponsavel: true } }
       },
       orderBy: { nome: 'asc' }
@@ -54,6 +58,10 @@ export async function POST(request: NextRequest) {
 
     if (!nome || !email || !senha) {
       return NextResponse.json({ error: 'Nome, email e senha são obrigatórios' }, { status: 400 })
+    }
+
+    if (role === 'ADMIN' && user.role !== 'ADMIN') {
+      return NextResponse.json({ error: 'Apenas um administrador pode criar outro administrador' }, { status: 403 })
     }
 
     // Valida complexidade da senha

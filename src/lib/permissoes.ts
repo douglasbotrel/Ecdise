@@ -27,7 +27,8 @@ export function modulosDoUsuario(u: { role: string; modulosAcesso?: string | nul
   if (u.modulosAcesso) {
     try {
       const lista = JSON.parse(u.modulosAcesso)
-      if (Array.isArray(lista)) return lista
+      // Lista vazia = sem configuração: a tela de usuários gravava [] por engano
+      if (Array.isArray(lista) && lista.length > 0) return lista
     } catch {}
   }
   return MODULOS_POR_ROLE[u.role] ?? ['dashboard']

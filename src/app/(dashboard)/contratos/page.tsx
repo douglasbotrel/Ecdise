@@ -5,6 +5,7 @@ import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { toast } from 'sonner'
 import { Plus, FileText, Clock, AlertCircle, X, Upload, CheckCircle2, XCircle, Loader2, Edit2, Save } from 'lucide-react'
 import { formatDate, formatCurrency } from '@/lib/utils'
+import { enviarArquivo } from '@/lib/enviarArquivo'
 import { ModalContrato } from '@/components/modals/ModalContrato'
 import { ModalProjeto } from '@/components/modals/ModalProjeto'
 
@@ -65,13 +66,14 @@ export default function ContratosPage() {
   const [formEdicao, setFormEdicao]                 = useState<FormEdicao | null>(null)
   const [salvandoEdicao, setSalvandoEdicao]         = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
+  const [nomeAssinado, setNomeAssinado]             = useState('')
 
   const load = useCallback(async () => {
     setLoading(true)
     try {
       const [resContratos, resProjetos] = await Promise.all([
         fetch(`/api/contratos${filtroStatus ? `?statusContrato=${filtroStatus}` : ''}`),
-        fetch('/api/projetos?etapaPipeline=AGUARDANDO_CONTRATO&limit=50'),
+        fetch('/api/projetos?etapaPipeline=AGUARDANDO_CONTRATO&limit=200'),
       ])
       if (resContratos.ok) setContratos((await resContratos.json()).contratos)
       if (resProjetos.ok)  setProjetosAguardando((await resProjetos.json()).projetos)
@@ -83,6 +85,7 @@ export default function ContratosPage() {
 
   function abrirPopup(c: any) {
     setContratoAcao(c)
+    setNomeAssinado('')
     setConfirmDesistencia(false)
     setEditandoDados(false)
     setFormEdicao(formFromContrato(c))
@@ -103,15 +106,10 @@ export default function ContratosPage() {
   async function uploadDocumentoAssinado(file: File): Promise<string | null> {
     setUploading(true)
     try {
-      const fd = new FormData()
-      fd.append('file', file)
-      fd.append('tipo', 'contrato')
-      const res = await fetch('/api/upload', { method: 'POST', body: fd })
-      if (!res.ok) throw new Error()
-      const d = await res.json()
-      return d.url
-    } catch {
-      toast.error('Erro ao enviar documento')
+      const { url } = await enviarArquivo(file, { projetoId: contratoAcao?.projeto?.id, tipo: 'contrato', categoria: 'CONTRATO' })
+      return url
+    } catch (e: any) {
+      toast.error(e?.message || 'Erro ao enviar documento')
       return null
     } finally {
       setUploading(false)
@@ -166,20 +164,20 @@ export default function ContratosPage() {
         dataVencimento: formEdicao.dataVencimento || null,
         dataAssinatura: formEdicao.dataAssinatura || null,
       }
-      if (formEdicao.valorTotal)     body.valorTotal     = parseFloat(formEdicao.valorTotal.replace(',', '.'))
-      if (formEdicao.valorSinal)     body.valorSinal     = parseFloat(formEdicao.valorSinal.replace(',', '.'))
-      if (formEdicao.numeroParcelas) body.numeroParcelas = parseInt(formEdicao.numeroParcelas)
-      if (formEdicao.valorParcela)   body.valorParcela   = parseFloat(formEdicao.valorParcela.replace(',', '.'))
+      if (formEdicao.valorTotal)     body.valorTotal     = formEdicao.valorTotal
+      body.valorSinal = formEdicao.valorSinal || 0
+      if (formEdicao.numeroParcelas) body.numeroParcelas = formEdicao.numeroParcelas
 
       const res = await fetch(`/api/contratos/${contratoAcao.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       })
-      if (!res.ok) { toast.error('Erro ao salvar'); return }
-      const resData = await res.json()
-      toast.success(resData.parcelasGeradas
-        ? 'Valor definido e parcelas geradas com sucesso!'
+      const resData = await res.json().catch(() => ({}))
+      if (!res.ok) { toast.error(resData.error || 'Erro ao salvar'); return }
+      if (resData.aviso) toast.warning(resData.aviso)
+      else toast.success(resData.parcelasGeradas
+        ? 'Valores salvos e parcelas atualizadas!'
         : 'Dados do contrato atualizados!'
       )
       setEditandoDados(false)
@@ -611,8 +609,8 @@ export default function ContratosPage() {
                   </p>
                   <label className="flex items-center gap-2 cursor-pointer border border-dashed border-green-300 rounded-lg px-3 py-2.5 text-xs text-green-600 hover:bg-green-50 transition-colors">
                     <Upload className="w-4 h-4" />
-                    {fileRef.current?.files?.[0]?.name || 'Selecionar documento assinado (PDF)'}
-                    <input ref={fileRef} type="file" accept=".pdf,.doc,.docx" className="hidden" onChange={() => {}} />
+                    {nomeAssinado || 'Selecionar documento assinado (PDF)'}
+                    <input ref={fileRef} type="file" accept=".pdf,.doc,.docx" className="hidden" onChange={e => setNomeAssinado(e.target.files?.[0]?.name || '')} />
                   </label>
                   <button onClick={marcarAssinado} disabled={salvandoAcao || uploading}
                     className="w-full flex items-center justify-center gap-2 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white font-semibold py-2.5 rounded-xl text-sm transition-colors">

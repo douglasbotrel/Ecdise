@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
+import { exigirModulo } from '@/lib/permissoes'
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -27,13 +28,15 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
 
 export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const user = await getCurrentUser()
-    if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
+    const auth = await exigirModulo('campo', 'tecnico', 'operacional')
+    if (auth instanceof NextResponse) return auth
+    const user = auth
 
     const body = await request.json()
     const {
       status, dataRealizada, resultado, observacoes,
       kmSaida, kmChegada, horaSaida, horaChegada, responsavelId, frota,
+      dataSaida, dataVolta, manutencaoObs,
     } = body
 
     const atual = await prisma.vistoria.findUnique({ where: { id: params.id } })
@@ -64,6 +67,9 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     if (horaSaida !== undefined) updateData.horaSaida = horaSaida || null
     if (horaChegada !== undefined) updateData.horaChegada = horaChegada || null
     if (responsavelId !== undefined) updateData.responsavelId = responsavelId || null
+    if (dataSaida !== undefined) updateData.dataSaida = dataSaida ? new Date(dataSaida) : null
+    if (dataVolta !== undefined) updateData.dataVolta = dataVolta ? new Date(dataVolta) : null
+    if (manutencaoObs !== undefined) updateData.manutencaoObs = manutencaoObs || null
     if (frota !== undefined) updateData.frota = frota || null
 
     // Auto-preencher dataRealizada ao marcar como REALIZADA
@@ -103,6 +109,17 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
     if (!['ADMIN', 'GESTOR_GERAL', 'GESTOR_CAMPO'].includes(user.role)) {
       return NextResponse.json({ error: 'Sem permissão' }, { status: 403 })
+    }
+    const v = await prisma.vistoria.findUnique({
+      where: { id: params.id },
+      select: { _count: { select: { diarias: true, gastos: true, documentos: true } } },
+    })
+    if (!v) return NextResponse.json({ error: 'Vistoria não encontrada' }, { status: 404 })
+    if (v._count.diarias + v._count.gastos + v._count.documentos > 0) {
+      return NextResponse.json(
+        { error: 'Esta vistoria tem gastos ou documentos registrados. Cancele-a em vez de excluir.' },
+        { status: 409 }
+      )
     }
     await prisma.vistoria.delete({ where: { id: params.id } })
     return NextResponse.json({ success: true })

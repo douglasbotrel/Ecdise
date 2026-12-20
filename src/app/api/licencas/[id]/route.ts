@@ -1,16 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getCurrentUser } from '@/lib/auth'
-import { PODE_GERENCIAR_LICENCAS } from '@/lib/permissoesLicencas'
+import { exigirModulo } from '@/lib/permissoes'
 import { normalizarTipoLicenca } from '@/lib/tiposLicenca'
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const user = await getCurrentUser()
-    if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-    if (!PODE_GERENCIAR_LICENCAS.includes(user.role)) {
-      return NextResponse.json({ error: 'Sem permissão' }, { status: 403 })
-    }
+    const auth = await exigirModulo('licencas')
+    if (auth instanceof NextResponse) return auth
+    const user = auth
 
     const licenca = await prisma.licenca.findUnique({
       where: { id: params.id },
@@ -31,11 +28,9 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
 // PATCH /api/licencas/[id] — edita os dados básicos da licença
 export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
   try {
-    const user = await getCurrentUser()
-    if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
-    if (!PODE_GERENCIAR_LICENCAS.includes(user.role)) {
-      return NextResponse.json({ error: 'Sem permissão' }, { status: 403 })
-    }
+    const auth = await exigirModulo('licencas')
+    if (auth instanceof NextResponse) return auth
+    const user = auth
 
     const body = await request.json()
     const updateData: any = {}

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getCurrentUser } from '@/lib/auth'
+import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { excluirDoDrive, isDriveConfigurado } from '@/lib/gdrive'
 
@@ -13,6 +13,9 @@ export async function DELETE(
 
     const doc = await prisma.documento.findUnique({ where: { id: params.id } })
     if (!doc) return NextResponse.json({ error: 'Documento não encontrado' }, { status: 404 })
+    if (doc.uploadadoPor !== user.id && !hasPermission(user.role, 'SUPERVISOR')) {
+      return NextResponse.json({ error: 'Só quem enviou o documento ou um supervisor pode excluí-lo' }, { status: 403 })
+    }
 
     // Exclui do Google Drive (se configurado e tiver ID)
     if (isDriveConfigurado() && doc.driveFileId) {

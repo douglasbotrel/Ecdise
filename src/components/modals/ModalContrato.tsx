@@ -42,7 +42,7 @@ export function ModalContrato({ open, onClose, onSalvo }: ModalContratoProps) {
   }, [open])
 
   async function loadProjetos() {
-    const res = await fetch('/api/projetos?statusComercial=ACEITO&limit=100')
+    const res = await fetch('/api/projetos?etapas=AGUARDANDO_CONTRATO,AGUARDANDO_SINAL,OPERACIONAL,EM_EXECUCAO&limit=500')
     if (res.ok) {
       const data = await res.json()
       setProjetos(data.projetos.filter((p: any) => !p.contrato))
@@ -106,7 +106,7 @@ export function ModalContrato({ open, onClose, onSalvo }: ModalContratoProps) {
       const res = await fetch('/api/contratos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, avancarParaSinal: true }),
       })
       if (!res.ok) {
         const err = await res.json()
@@ -173,7 +173,7 @@ export function ModalContrato({ open, onClose, onSalvo }: ModalContratoProps) {
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
 
           {/* Projeto */}
-          {campo('Projeto (aceito)', (
+          {campo('Projeto (validado, ainda sem contrato)', (
             <select
               value={form.projetoId}
               onChange={e => handleChange('projetoId', e.target.value)}

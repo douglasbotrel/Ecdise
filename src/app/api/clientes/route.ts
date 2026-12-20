@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
+import { exigirModulo } from '@/lib/permissoes'
 
 export async function GET(request: NextRequest) {
   try {
@@ -9,16 +10,26 @@ export async function GET(request: NextRequest) {
 
     const { searchParams } = new URL(request.url)
     const search = searchParams.get('search')
-    const limit = parseInt(searchParams.get('limit') || '100')
+    const limit = Math.min(Math.max(parseInt(searchParams.get('limit') || '1000') || 1000, 1), 5000)
 
     const where: any = { ativo: true }
     if (search) {
       where.OR = [
-        { nome: { contains: search } },
+        { nome: { contains: search, mode: 'insensitive' } },
         { cpfCnpj: { contains: search } },
-        { email: { contains: search } },
-        { municipio: { contains: search } },
+        { email: { contains: search, mode: 'insensitive' } },
+        { municipio: { contains: search, mode: 'insensitive' } },
       ]
+    }
+
+    // resumo=true: só o necessário para preencher um <select>
+    if (searchParams.get('resumo') === 'true') {
+      const clientes = await prisma.cliente.findMany({
+        where,
+        select: { id: true, nome: true, cpfCnpj: true },
+        orderBy: { nome: 'asc' },
+      })
+      return NextResponse.json({ clientes })
     }
 
     const clientes = await prisma.cliente.findMany({
@@ -26,8 +37,9 @@ export async function GET(request: NextRequest) {
       orderBy: { nome: 'asc' },
       take: limit,
       include: {
-        _count: { select: { projetos: true } },
+        _count: { select: { projetos: { where: { excluido: false } } } },
         projetos: {
+          where: { excluido: false },
           select: {
             id: true, codigo: true, imovelNome: true, imovelEndereco: true,
             municipio: true, estado: true, car: true, areaHectares: true,
@@ -45,8 +57,9 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const user = await getCurrentUser()
-    if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
+    const auth = await exigirModulo('clientes', 'comercial', 'contratos', 'operacional', 'acompanhamento', 'licencas')
+    if (auth instanceof NextResponse) return auth
+    const user = auth
 
     const body = await request.json()
     const { nome, cpfCnpj, email, telefone, endereco, municipio, estado, cep, observacoes } = body

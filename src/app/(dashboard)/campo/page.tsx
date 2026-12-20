@@ -7,7 +7,8 @@ import {
   Users, Truck, DollarSign, ChevronLeft, ChevronRight,
   Trash2, Edit2, Save, Car
 } from 'lucide-react'
-import { formatDate, formatCurrency, formatDataPura } from '@/lib/utils'
+import { formatDate, formatCurrency, formatDataPura, agoraLocal, hojeISO, localParaISO } from '@/lib/utils'
+import { chaveDia } from '@/lib/indicadores'
 import { ModalVistoria } from '@/components/modals/ModalVistoria'
 import { confirmar } from '@/components/ui/dialogo'
 
@@ -113,9 +114,9 @@ export default function CampoPage() {
           tarefaId:     tarefa.id,
           titulo:       tarefa.titulo,
           tipo:         'VISTORIA_CAMPO',
-          dataAgendada: dataSaidaEfetiva,
-          dataSaida:    dataSaidaEfetiva,
-          dataVolta:    f.dataVolta || null,
+          dataAgendada: localParaISO(dataSaidaEfetiva),
+          dataSaida:    localParaISO(dataSaidaEfetiva),
+          dataVolta:    localParaISO(f.dataVolta),
           municipio:    tarefa.projeto?.municipio || '',
           responsavelId: f.responsavelId || null,
           equipeId:     f.equipeId  || null,
@@ -127,7 +128,7 @@ export default function CampoPage() {
       const resT = await fetch('/api/tarefas', {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: tarefa.id, dataCampo: dataSaidaEfetiva, status: 'EM_ANDAMENTO' }),
+        body: JSON.stringify({ id: tarefa.id, dataCampo: dataSaidaEfetiva.slice(0, 10), status: 'EM_ANDAMENTO' }),
       })
       if (!resT.ok) { const d = await resT.json(); toast.error(d.error); return }
 
@@ -170,7 +171,8 @@ export default function CampoPage() {
 
   async function excluirEquipe(id: string) {
     if (!(await confirmar({ titulo: 'Excluir esta equipe?', textoConfirmar: 'Excluir', perigo: true }))) return
-    await fetch(`/api/campo/equipes?id=${id}`, { method: 'DELETE' })
+    const res = await fetch(`/api/campo/equipes?id=${id}`, { method: 'DELETE' })
+    if (!res.ok) { const d = await res.json().catch(() => ({})); toast.error(d.error || 'Erro ao excluir equipe'); return }
     toast.success('Excluída'); load()
   }
 
@@ -192,7 +194,8 @@ export default function CampoPage() {
 
   async function excluirFrota(id: string) {
     if (!(await confirmar({ titulo: 'Excluir este veículo?', textoConfirmar: 'Excluir', perigo: true }))) return
-    await fetch(`/api/campo/frota?id=${id}`, { method: 'DELETE' })
+    const res = await fetch(`/api/campo/frota?id=${id}`, { method: 'DELETE' })
+    if (!res.ok) { const d = await res.json().catch(() => ({})); toast.error(d.error || 'Erro ao excluir veículo'); return }
     toast.success('Veículo excluído'); load()
   }
 
@@ -221,15 +224,14 @@ export default function CampoPage() {
   }
   function vistoriasNoDia(dia: number) {
     const ano = mesAtual.getFullYear(), mes = mesAtual.getMonth()
-    return vistorias.filter(v => {
-      const d = new Date(v.dataAgendada)
-      return d.getFullYear() === ano && d.getMonth() === mes && d.getDate() === dia
-    })
+    const chave = `${ano}-${String(mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`
+    return vistorias.filter(v => chaveDia(v.dataAgendada) === chave)
   }
 
   const proximasVistorias = vistorias.filter(v => {
-    const d = new Date(v.dataAgendada)
-    return d >= hoje && d <= new Date(hoje.getTime() + 30 * 24 * 60 * 60 * 1000) && v.status === 'AGENDADA'
+    // compara o dia, não a hora: a visita de hoje continua na lista
+    const dia = chaveDia(v.dataAgendada)
+    return dia >= hojeISO() && dia <= chaveDia(new Date(hoje.getTime() + 30 * 24 * 60 * 60 * 1000)) && v.status === 'AGENDADA'
   })
 
   return (
@@ -353,7 +355,7 @@ export default function CampoPage() {
                             value={dataSaidaEfetiva}
                             onChange={e => !mesmaData && setSolField(tarefa.id, 'dataSaida', e.target.value)}
                             readOnly={mesmaData}
-                            min={new Date().toISOString().slice(0, 16)}
+                            min={agoraLocal()}
                             className={`w-full border rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 transition-colors ${
                               mesmaData
                                 ? 'border-green-200 bg-green-50 text-green-800 cursor-default'
@@ -365,7 +367,7 @@ export default function CampoPage() {
                           <input type="datetime-local"
                             value={f.dataVolta}
                             onChange={e => setSolField(tarefa.id, 'dataVolta', e.target.value)}
-                            min={dataSaidaEfetiva || new Date().toISOString().slice(0, 16)}
+                            min={dataSaidaEfetiva || agoraLocal()}
                             className="w-full border border-gray-200 rounded-lg px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 bg-gray-50 focus:bg-white transition-colors" />
                         </div>
                       </div>

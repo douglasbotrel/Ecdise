@@ -8,11 +8,15 @@ import { ROLE_LABELS, DEPARTAMENTO_LABELS, MODULOS_POR_ROLE } from '@/lib/utils'
 
 const MODULOS = [
   { id: 'dashboard',    label: '📊 Dashboard' },
+  { id: 'tarefas-semana', label: '🗓️ Tarefas da Semana' },
   { id: 'comercial',   label: '💼 Comercial' },
+  { id: 'clientes',    label: '🤝 Clientes' },
   { id: 'contratos',   label: '📄 Contratos' },
   { id: 'operacional', label: '⚙️ Operacional' },
   { id: 'campo',       label: '🌿 Campo' },
   { id: 'tecnico',     label: '🔭 Minhas Vistorias' },
+  { id: 'acompanhamento', label: '🔎 Acompanhamento' },
+  { id: 'licencas',    label: '🏅 Licenças' },
   { id: 'financeiro',  label: '💰 Financeiro' },
   { id: 'encerramento',label: '✅ Encerramento' },
   { id: 'bi',          label: '📈 BI / Relatórios' },
@@ -63,6 +67,24 @@ const TIPOS_USUARIO_DESC: Record<string, string> = {
   TECNICO_CAMPO:        'Realização de vistorias e coleta de dados técnicos em campo.',
 }
 
+// Módulos gravados no usuário; sem configuração própria, valem os do perfil.
+function modulosConfigurados(u: any): string[] | null {
+  try {
+    const lista = JSON.parse(u.modulosAcesso || 'null')
+    return Array.isArray(lista) && lista.length > 0 ? lista : null
+  } catch { return null }
+}
+function modulosDoPerfil(role: string): string[] {
+  const mods = MODULOS_POR_ROLE[role]
+  return mods === null ? MODULOS.map(m => m.id) : [...(mods ?? ['dashboard'])]
+}
+// Igual ao padrão do perfil → null, para acompanhar o perfil se ele mudar depois.
+function modulosParaSalvar(role: string, lista: string[]): string | null {
+  const padrao = modulosDoPerfil(role)
+  const igual = lista.length === padrao.length && lista.every(m => padrao.includes(m))
+  return igual ? null : JSON.stringify(lista)
+}
+
 type Aba = 'usuarios' | 'hierarquia' | 'servicos' | 'custos'
 
 export default function ConfiguracoesPage() {
@@ -94,7 +116,7 @@ export default function ConfiguracoesPage() {
   const [formUser, setFormUser] = useState({
     nome: '', email: '', senha: '', cargo: '', telefone: '',
     role: 'ANALISTA', departamento: 'OPERACIONAL_AMBIENTAL',
-    modulosAcesso: ['dashboard', 'operacional'] as string[],
+    modulosAcesso: modulosDoPerfil('ANALISTA'),
   })
 
   // Matriz de permissões por perfil
@@ -126,7 +148,7 @@ export default function ConfiguracoesPage() {
       telefone: u.telefone || '',
       role: u.role || 'ANALISTA',
       departamento: u.departamento || 'OPERACIONAL_AMBIENTAL',
-      modulosAcesso: u.modulosAcesso ? JSON.parse(u.modulosAcesso) : [],
+      modulosAcesso: modulosConfigurados(u) ?? modulosDoPerfil(u.role),
       ativo: u.ativo,
       novaSenha: '',
     })
@@ -150,13 +172,14 @@ export default function ConfiguracoesPage() {
       if (!res.ok) throw new Error()
       const { usuarios: lista } = await res.json()
       const doPerfil = lista.filter((u: any) => u.role === role)
-      await Promise.all(doPerfil.map((u: any) =>
+      const respostas = await Promise.all(doPerfil.map((u: any) =>
         fetch(`/api/usuarios/${u.id}`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ modulosAcesso: JSON.stringify(matrizEdit[role] ?? []) }),
+          body: JSON.stringify({ modulosAcesso: modulosParaSalvar(role, matrizEdit[role] ?? []) }),
         })
       ))
+      if (respostas.some(r => !r.ok)) throw new Error()
       toast.success(`Módulos aplicados a ${doPerfil.length} usuário(s) do perfil "${ROLE_LABELS[role]}"`)
     } catch {
       toast.error('Erro ao aplicar permissões')
@@ -184,7 +207,7 @@ export default function ConfiguracoesPage() {
         telefone: formEdit.telefone,
         role: formEdit.role,
         departamento: formEdit.departamento,
-        modulosAcesso: JSON.stringify(formEdit.modulosAcesso),
+        modulosAcesso: modulosParaSalvar(formEdit.role, formEdit.modulosAcesso),
         ativo: formEdit.ativo,
       }
       if (formEdit.novaSenha) body.senha = formEdit.novaSenha
@@ -244,7 +267,7 @@ export default function ConfiguracoesPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...formUser,
-          modulosAcesso: JSON.stringify(formUser.modulosAcesso),
+          modulosAcesso: modulosParaSalvar(formUser.role, formUser.modulosAcesso),
         }),
       })
       if (!res.ok) {
@@ -254,7 +277,7 @@ export default function ConfiguracoesPage() {
       }
       toast.success('Usuário criado com sucesso!')
       setModalUsuario(false)
-      setFormUser({ nome: '', email: '', senha: '', cargo: '', telefone: '', role: 'ANALISTA', departamento: 'OPERACIONAL_AMBIENTAL', modulosAcesso: ['dashboard', 'operacional'] })
+      setFormUser({ nome: '', email: '', senha: '', cargo: '', telefone: '', role: 'ANALISTA', departamento: 'OPERACIONAL_AMBIENTAL', modulosAcesso: modulosDoPerfil('ANALISTA') })
       loadDados()
     } finally { setSalvando(false) }
   }
@@ -428,7 +451,7 @@ export default function ConfiguracoesPage() {
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {usuarios.map(u => {
-                    const modulos: string[] = u.modulosAcesso ? JSON.parse(u.modulosAcesso) : []
+                    const modulos = modulosConfigurados(u) ?? []
                     return (
                       <tr key={u.id} className="hover:bg-gray-50 transition-colors">
                         <td className="px-4 py-3">
@@ -459,7 +482,7 @@ export default function ConfiguracoesPage() {
                               )}
                             </div>
                           ) : (
-                            <span className="text-xs text-gray-300">—</span>
+                            <span className="text-xs text-gray-400">Padrão do perfil</span>
                           )}
                         </td>
                         <td className="px-4 py-3">

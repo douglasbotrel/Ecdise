@@ -7,6 +7,7 @@ import {
   ChevronDown, ChevronRight, Upload, X, ArrowRight, ShieldAlert, AlertCircle, Check,
 } from 'lucide-react'
 import { formatDate, formatCurrency, hojeISO, isAtrasada } from '@/lib/utils'
+import { enviarArquivo } from '@/lib/enviarArquivo'
 import { pagamentoCancelado, pagamentoEmAberto, valorRecebido } from '@/lib/indicadores'
 
 // Parcela ainda cobrável com vencimento anterior a hoje (vencer hoje não é atraso)
@@ -139,18 +140,21 @@ export default function FinanceiroPage() {
 
   async function registrarPagamento() {
     if (!modalPag) return
+    const recebido = parseFloat(formPag.valorRecebido)
+    if (!(recebido > 0)) { toast.error('Informe o valor recebido'); return }
     setSalvando(true)
     try {
       let comprovanteUrl: string | undefined
 
       if (comprovante) {
-        const fd = new FormData()
-        fd.append('arquivo', comprovante)
-        fd.append('tipo', 'pagamento')
-        if (modalPag.projetoId) fd.append('projetoId', modalPag.projetoId)
-        fd.append('categoria', 'COMPROVANTE')
-        const upRes = await fetch('/api/upload', { method: 'POST', body: fd })
-        if (upRes.ok) comprovanteUrl = (await upRes.json()).url
+        try {
+          comprovanteUrl = (await enviarArquivo(comprovante, {
+            tipo: 'pagamento', categoria: 'COMPROVANTE', projetoId: modalPag.projetoId,
+          })).url
+        } catch (e: any) {
+          toast.error(`Comprovante não enviado: ${e?.message || 'erro'} O pagamento NÃO foi registrado — remova o anexo para registrar sem ele.`)
+          return
+        }
       }
 
       const res = await fetch('/api/pagamentos', {
@@ -159,14 +163,18 @@ export default function FinanceiroPage() {
         body: JSON.stringify({
           id: modalPag.id,
           status: 'PAGO',
-          valorRecebido: parseFloat(formPag.valorRecebido) || modalPag.valor,
+          valorRecebido: recebido,
           dataPagamento: formPag.dataPagamento,
           formaPagamento: formPag.formaPagamento,
           ...(formPag.observacoes && { observacoes: formPag.observacoes }),
           ...(comprovanteUrl  && { comprovante: comprovanteUrl }),
         }),
       })
-      if (!res.ok) throw new Error()
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        toast.error(d.error || 'Erro ao registrar pagamento')
+        return
+      }
       toast.success('Pagamento registrado!')
       setModalPag(null)
       load()
@@ -382,6 +390,12 @@ export default function FinanceiroPage() {
                                       Recebido: <strong>{formatCurrency(p.valorRecebido)}</strong>
                                       {' · '}Residual: <strong>{formatCurrency(p.residual)}</strong>
                                     </p>
+                                    <button
+                                      onClick={() => abrirModal(p)}
+                                      className="text-xs font-medium text-green-600 hover:text-green-700 px-2 py-1 border border-green-200 rounded-lg hover:bg-green-50 transition-colors"
+                                    >
+                                      Receber restante
+                                    </button>
                                     {p.aprovadoAdm ? (
                                       <div className="flex items-center gap-1 text-xs text-green-700">
                                         <Check className="w-3 h-3" />
@@ -588,7 +602,7 @@ export default function FinanceiroPage() {
               {/* Valor recebido */}
               <div>
                 <label className="block text-xs font-semibold text-gray-600 mb-1.5">
-                  Valor recebido <span className="text-gray-400 font-normal">(esperado: {formatCurrency(modalPag.valor)})</span>
+                  Valor recebido no total <span className="text-gray-400 font-normal">(esperado: {formatCurrency(modalPag.valor)})</span>
                 </label>
                 <input
                   type="number"

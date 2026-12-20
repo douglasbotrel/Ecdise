@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
+import { contratoQuitado } from '@/lib/parcelas'
 
 export async function GET(request: NextRequest) {
   try {
@@ -81,7 +82,13 @@ export async function GET(request: NextRequest) {
           responsavel: { select: { id: true, nome: true } },
           supervisor: { select: { id: true, nome: true } },
           analistaRapido: { select: { id: true, nome: true } },
-          contrato: { select: { id: true, codigo: true, statusContrato: true, valorTotal: true, valorRestante: true } },
+          contrato: {
+            select: {
+              id: true, codigo: true, statusContrato: true, valorTotal: true, valorSinal: true, valorRestante: true,
+              tipoContrato: true, numeroParcelas: true, dataAssinatura: true, dataVencimento: true, observacoes: true,
+              pagamentos: { select: { status: true, valor: true, aprovadoAdm: true } },
+            },
+          },
           licenca: { select: { id: true, numero: true, dataEmissao: true, dataValidade: true } },
           pendencias: { select: { id: true, status: true, prazoResposta: true, numeroPedido: true, data: true, processoId: true } },
           processos: {
@@ -98,8 +105,13 @@ export async function GET(request: NextRequest) {
     ])
 
     // Credenciais de órgãos nunca saem na listagem
-    const projetos = projetosRaw.map(({ credenciais, ...p }: any) => ({
+    const projetos = projetosRaw.map(({ credenciais, contrato, ...p }: any) => ({
       ...p,
+      contrato: contrato && {
+        ...contrato,
+        pagamentos: undefined,
+        quitado: contratoQuitado(contrato.valorTotal, contrato.pagamentos),
+      },
       temCredenciais: !!credenciais,
     }))
 
