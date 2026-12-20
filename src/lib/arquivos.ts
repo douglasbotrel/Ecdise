@@ -22,6 +22,19 @@ const MODULOS_GERAIS = ['comercial', 'clientes', 'contratos', 'operacional', 'ac
 
 // Quem abre um arquivo: quem enviou, quem tem o módulo, ou quem trabalha no projeto
 // (este último só para documentos comuns, não para contrato e comprovante).
+// Contrato, comprovante e crédito rural só para quem tem o módulo (ou enviou).
+// Usada para esconder esses arquivos das listas de quem não pode abri-los.
+export function podeVerCategoria(user: JWTPayload, doc: { categoria: string | null; uploadadoPor: string | null }): boolean {
+  const restrito = MODULOS[doc.categoria || '']
+  return !restrito || doc.uploadadoPor === user.id || restrito.some(m => podeAcessarModulo(user, m))
+}
+
+// Um arquivo de tarefa precisa ser de uma tarefa do mesmo projeto
+export async function tarefaDoProjeto(tarefaId: string, projetoId: string | null): Promise<boolean> {
+  if (!projetoId) return false
+  return (await prisma.tarefa.count({ where: { id: tarefaId, projetoId } })) > 0
+}
+
 export async function podeVerArquivo(user: JWTPayload, doc: Documento): Promise<boolean> {
   if (doc.uploadadoPor === user.id) return true
   const restrito = MODULOS[doc.categoria || '']

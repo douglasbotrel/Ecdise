@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { EXTENSOES_PERMITIDAS, extensaoPermitida } from '@/lib/arquivos'
+import { EXTENSOES_PERMITIDAS, extensaoPermitida, tarefaDoProjeto } from '@/lib/arquivos'
+import { subpastaDaCategoria } from '@/lib/categoriasArquivo'
 import { ErroDrive, PARTE_BYTES, abrirEnvio, assinar, conexaoDrive, driveConfigurado, garantirPasta } from '@/lib/drive'
 import { caminhoPastas, subpastaDoTipo } from '@/lib/drivePastas'
 
@@ -39,12 +40,22 @@ export async function POST(request: NextRequest) {
       : null
     if (b.projetoId && !projeto) return NextResponse.json({ error: 'Projeto não encontrado' }, { status: 404 })
 
+    const entidadeId = b.entidadeId ? String(b.entidadeId) : null
+    if (tipo === 'tarefa' && entidadeId && !(await tarefaDoProjeto(entidadeId, projeto?.id ?? null))) {
+      return NextResponse.json({ error: 'Tarefa não encontrada neste projeto' }, { status: 400 })
+    }
+    // Licença sem projeto: vai para a pasta do cliente
+    const cliente = !projeto && b.clienteId
+      ? await prisma.cliente.findUnique({ where: { id: String(b.clienteId) }, select: { id: true, nome: true } })
+      : null
+
     const mime = String(b.mime || 'application/octet-stream')
-    const pastaId = await garantirPasta(caminhoPastas(projeto, subpastaDoTipo(tipo, categoria)))
+    const subpasta = subpastaDaCategoria(categoria) ?? subpastaDoTipo(tipo, categoria)
+    const pastaId = await garantirPasta(caminhoPastas(projeto, subpasta, cliente))
     const envio: EnvioAssinado = {
       sessao: await abrirEnvio({ nome, mime, tamanho, pastaId }),
       usuarioId: user.id, nome, mime, tamanho, projetoId: projeto?.id ?? null, tipo, categoria,
-      entidadeId: b.entidadeId ? String(b.entidadeId) : null,
+      entidadeId,
     }
     return NextResponse.json({ modo: 'drive', token: assinar(envio, '6h'), parte: PARTE_BYTES })
   } catch (e) {

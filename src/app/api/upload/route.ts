@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
-import { EXTENSOES_PERMITIDAS, extensaoPermitida, registrarDocumento } from '@/lib/arquivos'
+import { EXTENSOES_PERMITIDAS, extensaoPermitida, registrarDocumento, tarefaDoProjeto } from '@/lib/arquivos'
 import path from 'path'
 import { writeFile, mkdir } from 'fs/promises'
 
@@ -33,6 +33,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({
         error: `Arquivo muito grande. Máximo ${Math.round(maxSize / 1024 / 1024)} MB.`,
       }, { status: 400 })
+    }
+
+    if (tipo === 'tarefa' && entidadeId && !(await tarefaDoProjeto(entidadeId, projetoId))) {
+      return NextResponse.json({ error: 'Tarefa não encontrada neste projeto' }, { status: 400 })
     }
 
     // Na Vercel o disco é somente leitura: sem um armazenamento externo não há onde gravar.

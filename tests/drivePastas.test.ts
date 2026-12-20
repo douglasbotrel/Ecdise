@@ -22,3 +22,15 @@ test('subpasta vem do tipo do envio; contrato anexado pela tela de documentos va
   assert.equal(subpastaDoTipo('documento', 'RG'), 'Documentos')
   assert.equal(subpastaDoTipo(undefined), 'Documentos')
 })
+
+test('licença sem projeto fica na pasta do cliente', () => {
+  const nomes = caminhoPastas(null, 'Licenças', { id: 'c1', nome: 'Maria da Silva' }).map(n => n.nome)
+  assert.deepEqual(nomes, ['Ecdise', 'Maria da Silva', 'Licenças'])
+  // mesma pasta de cliente usada pelos projetos dele
+  assert.equal(caminhoPastas(null, 'Licenças', { id: 'c1', nome: 'x' })[1].chave, caminhoPastas(projeto, 'Campo')[1].chave)
+})
+
+test('arquivo do operacional sem tarefa vai para Operacional', () => {
+  assert.equal(subpastaDoTipo('operacional'), 'Operacional')
+  assert.equal(subpastaDoTipo('tarefa'), 'Operacional')
+})

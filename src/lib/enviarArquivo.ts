@@ -3,7 +3,7 @@
 
 export type ArquivoEnviado = { url: string; nome: string; tamanho: number; documentoId?: string }
 
-type Dados = { projetoId?: string; tipo?: string; categoria?: string; entidadeId?: string }
+type Dados = { projetoId?: string; clienteId?: string; tipo?: string; categoria?: string; entidadeId?: string }
 
 const TENTATIVAS = 3
 

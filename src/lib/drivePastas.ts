@@ -7,6 +7,7 @@ const SUBPASTA: Record<string, string> = {
   contrato: 'Contrato',
   pagamento: 'Financeiro',
   tarefa: 'Operacional',
+  operacional: 'Operacional',
   vistoria: 'Campo',
   campo: 'Campo',
   licenca: 'Licenças',
@@ -23,8 +24,16 @@ const limpar = (s: string) => s.replace(/[\\/\u0000-\u001f]+/g, ' ').replace(/\s
 export function caminhoPastas(
   projeto: { id: string; codigo: string; imovelNome?: string | null; cliente: { id: string; nome: string } } | null,
   subpasta: string,
+  cliente?: { id: string; nome: string } | null, // licença sem projeto: fica na pasta do cliente
 ): NivelPasta[] {
   const raiz = { chave: 'raiz', nome: 'Ecdise' }
+  if (!projeto && cliente) {
+    return [
+      raiz,
+      { chave: `cliente:${cliente.id}`, nome: limpar(cliente.nome) || 'Cliente' },
+      { chave: `cliente:${cliente.id}:${subpasta}`, nome: subpasta },
+    ]
+  }
   if (!projeto) return [raiz, { chave: 'sem-projeto', nome: 'Sem projeto' }]
   return [
     raiz,

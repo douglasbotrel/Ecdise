@@ -5,6 +5,7 @@ import { podeAcessarModulo } from '@/lib/permissoes'
 import { criarTarefasPadrao } from '@/lib/operacionalServer'
 import { podeAvancar, PROXIMA_ETAPA, ROLES_DIRECAO, ROLES_GESTAO_OPERACIONAL } from '@/lib/pipeline'
 import { credenciaisPublicas, mesclarCredenciais } from '@/lib/credenciais'
+import { podeVerCategoria } from '@/lib/arquivos'
 
 const MODULOS_DE_PROJETO = ['comercial', 'clientes', 'contratos', 'financeiro', 'operacional', 'acompanhamento', 'encerramento']
 
@@ -148,8 +149,15 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
 
     // Senhas de órgãos nunca saem aqui: a tela recebe só o login e usa
     // /api/projetos/:id/credenciais para revelar a senha (com registro em log).
+    // Contrato, comprovante e crédito rural ficam fora da lista de quem não pode abri-los
+    const visivel = (d: { categoria: string | null; uploadadoPor: string | null }) => podeVerCategoria(user, d)
     return NextResponse.json({
-      projeto: { ...projeto, credenciais: credenciaisPublicas(projeto.credenciais) },
+      projeto: {
+        ...projeto,
+        credenciais: credenciaisPublicas(projeto.credenciais),
+        documentos: projeto.documentos.filter(visivel),
+        tarefas: projeto.tarefas.map(t => ({ ...t, documentos: t.documentos.filter(visivel) })),
+      },
     })
   } catch (error) {
     return NextResponse.json({ error: 'Erro interno' }, { status: 500 })

@@ -9,7 +9,7 @@ import { toast } from 'sonner'
 import {
   ArrowLeft, Plus, Check, FileText, BarChart2,
   DollarSign, User, Calendar, Loader2,
-  Edit2, Save, Clock, AlertCircle, MessageSquare, Award, X,
+  Edit2, Save, Clock, AlertCircle, MessageSquare, Award, X, Paperclip,
 } from 'lucide-react'
 import {
   formatDate, formatCurrency,
@@ -21,6 +21,7 @@ import NoteEditor from './NoteEditor'
 import TituloEditor from './TituloEditor'
 import { ModalLicenca } from '@/components/modals/ModalLicenca'
 import { CartaoLicencas } from '@/components/CartaoLicencas'
+import { ArquivosProjeto } from '@/components/ArquivosProjeto'
 import ExcluirProjetoButton from '@/components/ExcluirProjetoButton'
 import ProcessoOrgaoModal from '@/components/modals/ProcessoOrgaoModal'
 
@@ -43,6 +44,7 @@ export default function ProjetoDetalhe() {
   const [projeto, setProjeto]       = useState<any>(null)
   const [loading, setLoading]       = useState(true)
   const [aba, setAba]               = useState<'timeline' | 'tarefas' | 'documentos' | 'historico'>('tarefas')
+  const [tarefaArquivos, setTarefaArquivos] = useState<string | null>(null)
   const [usuarios, setUsuarios]     = useState<any[]>([])
 
   // Edição inline de prazo/responsável (modo atribuição)
@@ -453,6 +455,21 @@ export default function ProjetoDetalhe() {
 
 
   // Helper para exibir nome completo no select de usuário
+  // Atalho na tarefa: abre os arquivos dela (taxa gerada, documento emitido...)
+  function chipArquivos(tarefa: any) {
+    const n = tarefa.documentos?.length || 0
+    return (
+      <button
+        type="button"
+        onClick={() => { setTarefaArquivos(tarefa.id); setAba('documentos') }}
+        className={`inline-flex items-center gap-1 text-xs ${n ? 'text-green-700 hover:text-green-800' : 'text-gray-400 hover:text-gray-600'}`}
+        title={n ? 'Ver arquivos desta tarefa' : 'Anexar arquivo a esta tarefa'}
+      >
+        <Paperclip className="w-3 h-3" /> {n ? `${n} arquivo${n > 1 ? 's' : ''}` : 'Anexar'}
+      </button>
+    )
+  }
+
   function labelUsuario(u: any) {
     const partes = [u.nome]
     if (u.cargo) partes.push(u.cargo)
@@ -1015,12 +1032,12 @@ export default function ProjetoDetalhe() {
           {[
             { id: 'timeline',   label: 'Linha do Tempo' },
             { id: 'tarefas',    label: `Tarefas (${tarefas.length})` },
-            { id: 'documentos', label: `Docs (${projeto.documentos?.length || 0})` },
+            { id: 'documentos', label: `Arquivos (${projeto.documentos?.length || 0})` },
             { id: 'historico',  label: 'Histórico' },
           ].map(a => (
             <button
               key={a.id}
-              onClick={() => setAba(a.id as any)}
+              onClick={() => { setAba(a.id as any); setTarefaArquivos(null) }}
               className={`px-4 py-2.5 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
                 aba === a.id
                   ? 'border-green-600 text-green-700'
@@ -1130,6 +1147,7 @@ export default function ProjetoDetalhe() {
                             {!tarefa.responsavel && emOperacional && (
                               <span className="text-xs text-amber-500">Sem responsável</span>
                             )}
+                            {chipArquivos(tarefa)}
                           </div>
                           <NoteEditor tarefaId={tarefa.id} currentNote={tarefa.observacao ?? null} onSaved={() => loadProjeto({ silent: true })} />
                           <TituloEditor tarefaId={tarefa.id} currentTitulo={tarefa.titulo} podeEditar={souAdmin} onSaved={() => loadProjeto({ silent: true })} />
@@ -1300,6 +1318,7 @@ export default function ProjetoDetalhe() {
                                 ? <span className="font-semibold text-red-600">⚠ Atrasada · {formatDate(tarefa.prazo)}</span>
                                 : <span>📅 {formatDate(tarefa.prazo)}</span>)}
                               {!tarefa.responsavel && <span className="text-amber-400">Sem responsável</span>}
+                              {chipArquivos(tarefa)}
                             </div>
                             <NoteEditor tarefaId={tarefa.id} currentNote={tarefa.observacao ?? null} onSaved={() => loadProjeto({ silent: true })} />
                             <TituloEditor tarefaId={tarefa.id} currentTitulo={tarefa.titulo} podeEditar={souAdmin} onSaved={() => loadProjeto({ silent: true })} />
@@ -1350,6 +1369,7 @@ export default function ProjetoDetalhe() {
                                   <div className="flex gap-2 text-xs text-gray-400 mt-0.5 flex-wrap">
                                     {tarefa.responsavel && <span>{tarefa.responsavel.nome}</span>}
                                     {tarefa.prazo && <span>{formatDate(tarefa.prazo)}</span>}
+                                    {chipArquivos(tarefa)}
                                   </div>
                                   <NoteEditor tarefaId={tarefa.id} currentNote={tarefa.observacao ?? null} onSaved={() => loadProjeto({ silent: true })} />
                                   <TituloEditor tarefaId={tarefa.id} currentTitulo={tarefa.titulo} podeEditar={souAdmin} onSaved={() => loadProjeto({ silent: true })} />
@@ -1393,31 +1413,12 @@ export default function ProjetoDetalhe() {
 
       {/* ── Documentos ────────────────────────────────────── */}
       {aba === 'documentos' && (
-        <div className="bg-white rounded-2xl border border-gray-100 p-4 sm:p-6">
-          <h3 className="font-semibold text-gray-900 mb-4">Documentos</h3>
-          {projeto.documentos?.length === 0 ? (
-            <div className="text-center py-8 text-gray-400">
-              <FileText className="w-10 h-10 mx-auto mb-2 opacity-40" />
-              <p className="text-sm">Nenhum documento enviado</p>
-            </div>
-          ) : (
-            <div className="divide-y divide-gray-50">
-              {projeto.documentos?.map((doc: any) => (
-                <div key={doc.id} className="flex items-center gap-3 py-3">
-                  <FileText className="w-5 h-5 text-gray-400 flex-shrink-0" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-gray-900 truncate">{doc.nome}</p>
-                    <p className="text-xs text-gray-400">{doc.categoria} • {doc.usuario?.nome}</p>
-                  </div>
-                  <a href={doc.url} target="_blank" rel="noopener noreferrer"
-                    className="text-xs text-green-600 hover:text-green-700 font-medium flex-shrink-0">
-                    Abrir
-                  </a>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        <ArquivosProjeto
+          projeto={projeto}
+          onAtualizar={() => loadProjeto({ silent: true })}
+          tarefaId={tarefaArquivos}
+          onTarefaChange={setTarefaArquivos}
+        />
       )}
 
       {/* ── Histórico ─────────────────────────────────────── */}

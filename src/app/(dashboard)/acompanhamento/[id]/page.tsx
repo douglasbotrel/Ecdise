@@ -18,6 +18,7 @@ import { ehDataPura } from '@/lib/indicadores'
 import { agruparPorProcesso, categoriaPendencia, textoPrazo, type CategoriaPendencia } from '@/lib/pendencias'
 import { ModalLicenca } from '@/components/modals/ModalLicenca'
 import { CartaoLicencas } from '@/components/CartaoLicencas'
+import { ArquivosProjeto } from '@/components/ArquivosProjeto'
 import ExcluirProjetoButton from '@/components/ExcluirProjetoButton'
 
 // ── Categorização visual das pendências (calculada a partir de status + prazo) ──
@@ -953,6 +954,10 @@ export default function AcompanhamentoDetalhe() {
       </div>
 
       <CartaoLicencas licencas={projeto.licencas || []} onEditar={podeLicencas ? l => setModalLicenca({ licenca: l }) : undefined} />
+
+      <div className="mt-4">
+        <ArquivosProjeto projeto={projeto} onAtualizar={loadProjeto} categoriaInicial="RESPOSTA_PENDENCIA" />
+      </div>
 
       {/* ══════════════════════════════════════════════════════
           MODAL VERIFICAR AGORA

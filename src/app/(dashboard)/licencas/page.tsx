@@ -12,6 +12,7 @@ import { TIPOS_LICENCA, infoTipo, normalizarTipoLicenca, ehTipoAgua } from '@/li
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { hojeISO, formatDataPura } from '@/lib/utils'
 import { confirmar } from '@/components/ui/dialogo'
+import { enviarArquivo } from '@/lib/enviarArquivo'
 
 // Carregado só no navegador — Leaflet precisa do DOM, não funciona em SSR
 const MapaLicencas = dynamic(() => import('@/components/MapaLicencas'), {
@@ -99,6 +100,7 @@ const FORM_VAZIO = {
   tipoOutorga: '',
   latitude: '',
   longitude: '',
+  documentoUrl: '',
 }
 
 const ICONES_TIPO = { Sprout, Droplet, Car, Fuel, Wrench, Factory, Pickaxe, Recycle, FileText } as const
@@ -126,6 +128,7 @@ export default function LicencasPage() {
   })
   const [salvando, setSalvando] = useState(false)
   const [form, setForm] = useState(FORM_VAZIO)
+  const [arquivo, setArquivo] = useState<File | null>(null)
   const [planoAcao, setPlanoAcao] = useState<PlanoAcaoItem[]>([])
   const [criandoCliente, setCriandoCliente] = useState(false)
   const [formNovoCliente, setFormNovoCliente] = useState({ nome: '', cpfCnpj: '', telefone: '' })
@@ -164,6 +167,7 @@ export default function LicencasPage() {
 
   function abrirNova() {
     setForm(FORM_VAZIO)
+    setArquivo(null)
     setPlanoAcao([])
     setCriandoCliente(false)
     setFormNovoCliente({ nome: '', cpfCnpj: '', telefone: '' })
@@ -215,7 +219,9 @@ export default function LicencasPage() {
       tipoOutorga: l.tipoOutorga || '',
       latitude: l.latitude != null ? String(l.latitude) : '',
       longitude: l.longitude != null ? String(l.longitude) : '',
+      documentoUrl: l.documentoUrl || '',
     })
+    setArquivo(null)
     setFormatoCoord('decimal')
     if (l.latitude != null && l.longitude != null) {
       const gLat = decimalParaGms(l.latitude)
@@ -333,6 +339,22 @@ export default function LicencasPage() {
 
     setSalvando(true)
     try {
+      // Arquivo primeiro: vai para Licenças do projeto, ou do cliente quando não há projeto
+      let documentoUrl: string | null = form.documentoUrl || null
+      if (arquivo) {
+        try {
+          documentoUrl = (await enviarArquivo(arquivo, form.vinculo === 'projeto'
+            ? { projetoId: form.projetoId, tipo: 'licenca', categoria: 'LICENCA' }
+            : { clienteId: form.clienteId, tipo: 'licenca', categoria: 'LICENCA' })).url
+          // Se salvar falhar depois daqui, a nova tentativa não reenvia o arquivo
+          setArquivo(null)
+          setForm(f => ({ ...f, documentoUrl: documentoUrl || '' }))
+        } catch (err: any) {
+          toast.error(`Arquivo não enviado: ${err?.message || 'erro'} A licença ainda não foi salva.`)
+          return
+        }
+      }
+
       if (form.id) {
         // Edição: atualiza dados básicos
         const res = await fetch(`/api/licencas/${form.id}`, {
@@ -346,6 +368,7 @@ export default function LicencasPage() {
             ...camposTipo,
             latitude: form.latitude || null,
             longitude: form.longitude || null,
+            documentoUrl,
           }),
         })
         if (!res.ok) { const d = await res.json(); toast.error(d.error || 'Erro ao salvar'); return }
@@ -380,6 +403,7 @@ export default function LicencasPage() {
             ...camposTipo,
             latitude: form.latitude || null,
             longitude: form.longitude || null,
+            documentoUrl,
             planoAcao: planoAcao.filter(item => item.descricao.trim()).map(item => ({
               descricao: item.descricao,
               comoSeraFeito: item.comoSeraFeito || null,
@@ -537,6 +561,17 @@ export default function LicencasPage() {
                         {concluidas}/{total} condicionantes
                         {aberto ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
                       </button>
+                    )}
+                    {l.documentoUrl && /^(https?:\/\/|\/api\/arquivos\/|\/uploads\/)/i.test(l.documentoUrl) && (
+                      <a
+                        href={l.documentoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="p-2 text-gray-400 hover:text-green-600 hover:bg-green-50 rounded-lg"
+                        title="Abrir arquivo da licença"
+                      >
+                        <FileText className="w-4 h-4" />
+                      </a>
                     )}
                     <button
                       onClick={() => abrirEdicao(l)}
@@ -921,6 +956,26 @@ export default function LicencasPage() {
                 )}
                 <p className="text-xs text-gray-400 mt-1">
                   Opcional — se preencher os dois, essa licença aparece no mapa geral (botão "Ver Mapa").
+                </p>
+              </div>
+
+              {/* Arquivo da licença */}
+              <div>
+                <label htmlFor="licenca-arquivo" className="block text-xs font-medium text-gray-600 mb-1">Arquivo da licença (PDF ou imagem)</label>
+                <input
+                  id="licenca-arquivo"
+                  type="file"
+                  accept=".pdf,.jpg,.jpeg,.png,.tif,.tiff,.zip,.doc,.docx"
+                  onChange={e => setArquivo(e.target.files?.[0] || null)}
+                  className="block w-full text-sm text-gray-600 file:mr-3 file:px-3 file:py-1.5 file:rounded-lg file:border-0 file:bg-green-50 file:text-green-700 file:text-sm file:font-medium hover:file:bg-green-100"
+                />
+                {form.documentoUrl && !arquivo && (
+                  <p className="text-xs text-gray-500 mt-1">
+                    Já há um arquivo (<a href={form.documentoUrl} target="_blank" rel="noopener noreferrer" className="text-green-600 hover:underline">abrir</a>). Escolha outro só para substituir.
+                  </p>
+                )}
+                <p className="text-xs text-gray-400 mt-1">
+                  Fica na pasta Licenças do projeto no Google Drive (ou na pasta do cliente, se a licença não tiver projeto).
                 </p>
               </div>
 

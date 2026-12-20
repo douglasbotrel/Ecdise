@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 import { X, Upload, FileText, Trash2, ExternalLink, Loader2, FolderOpen } from 'lucide-react'
 import { enviarArquivo } from '@/lib/enviarArquivo'
 import { confirmar } from '@/components/ui/dialogo'
+import { infoCategoria } from '@/lib/categoriasArquivo'
 
 const CATEGORIAS = [
   { value: 'RG',                  label: 'RG',                   cor: 'bg-blue-100 text-blue-700' },
@@ -24,11 +25,12 @@ const CATEGORIAS = [
   { value: 'OUTROS',              label: 'Outros',                cor: 'bg-gray-100 text-gray-600' },
 ]
 
+// Arquivos enviados pelo Operacional (taxa, documento emitido...) também aparecem aqui
 function badgeCor(cat: string) {
-  return CATEGORIAS.find(c => c.value === cat)?.cor || 'bg-gray-100 text-gray-600'
+  return CATEGORIAS.find(c => c.value === cat)?.cor || infoCategoria(cat).cor
 }
 function badgeLabel(cat: string) {
-  return CATEGORIAS.find(c => c.value === cat)?.label || cat
+  return CATEGORIAS.find(c => c.value === cat)?.label || infoCategoria(cat).label
 }
 
 function formatTamanho(bytes?: number | null) {
