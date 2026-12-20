@@ -89,7 +89,7 @@ export async function GET(request: NextRequest) {
               pagamentos: { select: { status: true, valor: true, aprovadoAdm: true } },
             },
           },
-          licenca: { select: { id: true, numero: true, dataEmissao: true, dataValidade: true } },
+          licencas: { select: { id: true, numero: true, tipo: true, dataEmissao: true, dataValidade: true }, orderBy: { dataEmissao: 'asc' } },
           pendencias: { select: { id: true, status: true, prazoResposta: true, numeroPedido: true, data: true, processoId: true } },
           processos: {
             select: { id: true, tipo: true, codigoOrgao: true, data: true },

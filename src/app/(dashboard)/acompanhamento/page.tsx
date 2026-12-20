@@ -68,14 +68,14 @@ export default function AcompanhamentoPage() {
   // Coluna 1 — processos com pendência aberta registrada
   const pendentes    = visiveis.filter(p => categorizarPendencia(p) === 'pendente')
   // Coluna 2 — sem pendência aberta, ainda sem licença emitida
-  const statusOk     = visiveis.filter(p => !p.licenca && categorizarPendencia(p) !== 'pendente')
+  const statusOk     = visiveis.filter(p => !p.licencas?.length && categorizarPendencia(p) !== 'pendente')
   // Coluna 3 — licença registrada no sistema
-  const licenciados  = visiveis.filter(p => !!p.licenca)
+  const licenciados  = visiveis.filter(p => !!p.licencas?.length)
 
   const total        = projetos.length
   const emExigencia  = projetos.filter(p => categorizarPendencia(p) === 'pendente').length
-  const semPend      = projetos.filter(p => categorizarPendencia(p) === 'ok' && !p.licenca).length
-  const totalLicenc  = projetos.filter(p => !!p.licenca).length
+  const semPend      = projetos.filter(p => categorizarPendencia(p) === 'ok' && !p.licencas?.length).length
+  const totalLicenc  = projetos.filter(p => !!p.licencas?.length).length
 
   const totalProtocolos = projetos.reduce((n, p) => n + (p.processos?.length || 0), 0)
 
@@ -322,7 +322,7 @@ function ProjetoCard({ projeto, servicoPrestado }: {
   projeto: any
   servicoPrestado: (p: any) => string
 }) {
-  const licenciado   = !!projeto.licenca
+  const licenciado   = projeto.licencas?.length > 0
   const grupos = agruparPorProcesso<any, any>(projeto.processos || [], projeto.pendencias || [], hojeISO())
   const variosProtocolos = (projeto.processos?.length || 0) > 1
   const pendenciasAbertas = (projeto.pendencias || []).filter((p: any) => p.status === 'ABERTA')
@@ -439,8 +439,8 @@ function ProjetoCard({ projeto, servicoPrestado }: {
             <div className="flex items-center gap-2 text-xs text-gray-500">
               <Clock className="w-3.5 h-3.5 text-gray-300 flex-shrink-0" />
               <span>
-                {projeto.licenca?.dataEmissao
-                  ? `Protocolo → licença: ${Math.max(0, Math.floor((new Date(projeto.licenca.dataEmissao).getTime() - new Date(projeto.protocoloData).getTime()) / 86_400_000))} dias`
+                {licenciado
+                  ? `Protocolo → ${projeto.licencas.length > 1 ? '1ª licença' : 'licença'}: ${Math.max(0, Math.floor((new Date(projeto.licencas[0].dataEmissao).getTime() - new Date(projeto.protocoloData).getTime()) / 86_400_000))} dias`
                   : `${Math.max(0, Math.floor((Date.now() - new Date(projeto.protocoloData).getTime()) / 86_400_000))} dias desde o protocolo`}
               </span>
             </div>

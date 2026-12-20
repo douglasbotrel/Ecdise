@@ -17,6 +17,8 @@ import SenhaRevelavel from '@/components/SenhaRevelavel'
 import { urlLembrada } from '@/hooks/useFiltrosNaUrl'
 import NoteEditor from './NoteEditor'
 import TituloEditor from './TituloEditor'
+import { ModalLicenca } from '@/components/modals/ModalLicenca'
+import { CartaoLicencas } from '@/components/CartaoLicencas'
 import ExcluirProjetoButton from '@/components/ExcluirProjetoButton'
 import ProcessoOrgaoModal from '@/components/modals/ProcessoOrgaoModal'
 
@@ -76,56 +78,8 @@ export default function ProjetoDetalhe() {
   const [modalProtocolo, setModalProtocolo]       = useState<{ tarefaId: string; titulo: string } | null>(null)
   useLockBodyScroll(!!modalCredencial)
 
-  // Modal de Licença Obtida
-  const [modalLicenca, setModalLicenca]           = useState(false)
-  useLockBodyScroll(!!(modalCredencial || modalLicenca))
-  const [licencaForm, setLicencaForm] = useState({
-    numero: '', dataEmissao: '', dataValidade: '', areaPermitida: '', atividadePermitida: '',
-  })
-  const [salvandoLicenca, setSalvandoLicenca] = useState(false)
-
-  function abrirModalLicenca() {
-    setLicencaForm({
-      numero: projeto?.licenca?.numero || '',
-      dataEmissao: projeto?.licenca?.dataEmissao ? projeto.licenca.dataEmissao.split('T')[0] : HOJE_STR,
-      dataValidade: projeto?.licenca?.dataValidade ? projeto.licenca.dataValidade.split('T')[0] : '',
-      areaPermitida: projeto?.licenca?.areaPermitida != null ? String(projeto.licenca.areaPermitida) : '',
-      atividadePermitida: projeto?.licenca?.atividadePermitida || '',
-    })
-    setModalLicenca(true)
-  }
-
-  async function salvarLicencaObtida() {
-    if (!licencaForm.numero.trim() || !licencaForm.dataEmissao) {
-      toast.error('Informe o número da licença e a data de emissão')
-      return
-    }
-    setSalvandoLicenca(true)
-    try {
-      const res = await fetch('/api/licencas', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          projetoId: id,
-          editarExistente: !!projeto?.licenca,
-          numero: licencaForm.numero.trim(),
-          dataEmissao: licencaForm.dataEmissao,
-          dataValidade: licencaForm.dataValidade || null,
-          areaPermitida: licencaForm.areaPermitida || null,
-          atividadePermitida: licencaForm.atividadePermitida || null,
-        }),
-      })
-      if (!res.ok) {
-        const d = await res.json().catch(() => ({}))
-        toast.error(d.error || 'Erro ao registrar licença')
-        return
-      }
-      toast.success('🏅 Licença registrada! Confira/complete o plano de ação na aba Licenças.')
-      setModalLicenca(false)
-      loadProjeto({ silent: true })
-    } catch { toast.error('Erro ao registrar licença') }
-    finally { setSalvandoLicenca(false) }
-  }
+  // Modal de licença ({ licenca: null } = registrar nova)
+  const [modalLicenca, setModalLicenca] = useState<{ licenca: any | null } | null>(null)
 
   // Etapas que têm acesso ao módulo Operacional (após primeiro pagamento)
   const ETAPAS_VALIDAS    = ['OPERACIONAL', 'EM_EXECUCAO', 'CONCLUIDO']
@@ -552,11 +506,11 @@ export default function ProjetoDetalhe() {
           <div className="flex items-center gap-2 w-full sm:w-auto">
             {podeLicencas && (
               <button
-                onClick={abrirModalLicenca}
+                onClick={() => setModalLicenca({ licenca: null })}
                 className="flex items-center gap-1.5 px-3 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 rounded-xl text-sm font-medium transition-colors flex-shrink-0"
-                title="Registrar licença obtida"
+                title="Registrar uma licença obtida"
               >
-                <Award className="w-4 h-4" /> Licença Obtida
+                <Award className="w-4 h-4" /> Registrar Licença
               </button>
             )}
             {!emOperacional && (
@@ -579,6 +533,8 @@ export default function ProjetoDetalhe() {
           </div>
         </div>
       </div>
+
+      <CartaoLicencas licencas={projeto.licencas || []} onEditar={podeLicencas ? l => setModalLicenca({ licenca: l }) : undefined} />
 
       {/* ── Info Cards ──────────────────────────────────────── */}
       {(() => {
@@ -1635,100 +1591,12 @@ export default function ProjetoDetalhe() {
 
       {/* Modal Licença Obtida */}
       {modalLicenca && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md modal-panel">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 sticky top-0 bg-white">
-              <div>
-                <h2 className="font-bold text-gray-900">🏅 Licença Obtida</h2>
-                <p className="text-xs text-gray-500 mt-0.5">
-                  Registre os dados básicos — o plano de ação (condicionantes) você completa depois na aba Licenças.
-                </p>
-              </div>
-              <button
-                onClick={() => setModalLicenca(false)}
-                className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="px-6 py-5 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Número da licença *</label>
-                <input
-                  type="text"
-                  value={licencaForm.numero}
-                  onChange={e => setLicencaForm(p => ({ ...p, numero: e.target.value }))}
-                  placeholder="Ex: LP-1234/2026"
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                  autoFocus
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Data de emissão *</label>
-                  <input
-                    type="date"
-                    value={licencaForm.dataEmissao}
-                    onChange={e => setLicencaForm(p => ({ ...p, dataEmissao: e.target.value }))}
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Data de validade</label>
-                  <input
-                    type="date"
-                    value={licencaForm.dataValidade}
-                    onChange={e => setLicencaForm(p => ({ ...p, dataValidade: e.target.value }))}
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                  />
-                </div>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Área permitida (ha)</label>
-                  <input
-                    type="number" step="0.01"
-                    value={licencaForm.areaPermitida}
-                    onChange={e => setLicencaForm(p => ({ ...p, areaPermitida: e.target.value }))}
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Atividade permitida</label>
-                  <input
-                    type="text"
-                    value={licencaForm.atividadePermitida}
-                    onChange={e => setLicencaForm(p => ({ ...p, atividadePermitida: e.target.value }))}
-                    placeholder="Ex: Pecuária extensiva"
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                  />
-                </div>
-              </div>
-              <p className="text-xs text-amber-700 bg-amber-50 rounded-lg px-3 py-2">
-                📋 Depois de salvar, essa licença aparece na aba <strong>Licenças</strong> — lá dá pra adicionar o
-                plano de ação (condicionantes: o que fazer, quem, como e prazo).
-              </p>
-            </div>
-
-            <div className="px-6 pb-5 flex gap-2 sticky bottom-0 bg-white">
-              <button
-                onClick={salvarLicencaObtida}
-                disabled={salvandoLicenca}
-                className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded-xl text-sm font-semibold transition-colors"
-              >
-                {salvandoLicenca ? <Loader2 className="w-4 h-4 animate-spin" /> : <Award className="w-4 h-4" />}
-                Salvar Licença
-              </button>
-              <button
-                onClick={() => setModalLicenca(false)}
-                className="px-5 py-2.5 border border-gray-200 text-gray-600 hover:bg-gray-50 rounded-xl text-sm font-medium"
-              >
-                Cancelar
-              </button>
-            </div>
-          </div>
-        </div>
+        <ModalLicenca
+          projetoId={id}
+          licenca={modalLicenca.licenca}
+          onClose={() => setModalLicenca(null)}
+          onSalvo={() => { setModalLicenca(null); loadProjeto({ silent: true }) }}
+        />
       )}
     </div>
   )

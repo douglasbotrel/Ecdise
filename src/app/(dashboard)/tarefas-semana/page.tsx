@@ -9,6 +9,7 @@ import {
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { labelTipoProcesso } from '@/lib/processosTipos'
 import { detectarTarefaEspecial } from '@/lib/tarefaEspecial'
+import { ParaResolver } from '@/components/ParaResolver'
 import ProcessoOrgaoModal from '@/components/modals/ProcessoOrgaoModal'
 import { hojeISO, formatDataPura } from '@/lib/utils'
 
@@ -83,13 +84,10 @@ export default function TarefasSemanaPage() {
   // para Acompanhamento de Processos.
   // Protocolo tem popup próprio (um projeto pode ter vários processos: Outorga, LUAR...)
   const [modalProcesso, setModalProcesso] = useState<{ projetoId: string; tarefaId: string; titulo: string } | null>(null)
-  const [modalEspecial, setModalEspecial] = useState<{ tipo: 'SIGLA' | 'CTF' | 'LICENCA'; projetoId: string; projetoCodigo: string } | null>(null)
+  const [modalEspecial, setModalEspecial] = useState<{ tipo: 'SIGLA' | 'CTF'; projetoId: string; projetoCodigo: string } | null>(null)
   const [carregandoEspecial, setCarregandoEspecial] = useState(false)
   const [salvandoEspecial, setSalvandoEspecial] = useState(false)
   const [credForm, setCredForm] = useState({ login: '', senha: '' })
-  const [licencaForm, setLicencaForm] = useState({
-    numero: '', dataEmissao: '', dataValidade: '', areaPermitida: '', atividadePermitida: '',
-  })
   useLockBodyScroll(verPainelEquipe || !!modalEspecial)
 
   const podeGerenciarEquipe = me && ROLES_GESTAO.includes(me.role)
@@ -230,7 +228,7 @@ export default function TarefasSemanaPage() {
   }
 
   // ── Abre o popup de dados extras, pré-carregando o que já existir ────────
-  async function abrirModalEspecial(tipo: 'SIGLA' | 'CTF' | 'LICENCA', projetoId: string) {
+  async function abrirModalEspecial(tipo: 'SIGLA' | 'CTF', projetoId: string) {
     setCarregandoEspecial(true)
     try {
       const res = await fetch(`/api/projetos/${projetoId}`)
@@ -240,14 +238,6 @@ export default function TarefasSemanaPage() {
       if (tipo === 'SIGLA' || tipo === 'CTF') {
         const creds = projeto?.credenciais ? JSON.parse(projeto.credenciais) : {}
         setCredForm({ login: creds[tipo]?.login || '', senha: '' })
-      } else if (tipo === 'LICENCA') {
-        setLicencaForm({
-          numero: projeto?.licenca?.numero || '',
-          dataEmissao: projeto?.licenca?.dataEmissao ? projeto.licenca.dataEmissao.split('T')[0] : hojeStr,
-          dataValidade: projeto?.licenca?.dataValidade ? projeto.licenca.dataValidade.split('T')[0] : '',
-          areaPermitida: projeto?.licenca?.areaPermitida != null ? String(projeto.licenca.areaPermitida) : '',
-          atividadePermitida: projeto?.licenca?.atividadePermitida || '',
-        })
       }
       setModalEspecial({ tipo, projetoId, projetoCodigo: projeto?.codigo || '' })
     } finally {
@@ -260,10 +250,6 @@ export default function TarefasSemanaPage() {
   async function salvarModalEspecial() {
     if (!modalEspecial) return
     const { tipo, projetoId } = modalEspecial
-    if (tipo === 'LICENCA' && (!licencaForm.numero.trim() || !licencaForm.dataEmissao)) {
-      toast.error('Informe o número da licença e a data de emissão')
-      return
-    }
     setSalvandoEspecial(true)
     try {
       if (tipo === 'SIGLA' || tipo === 'CTF') {
@@ -278,21 +264,6 @@ export default function TarefasSemanaPage() {
         })
         if (!res.ok) { const d = await res.json().catch(() => ({})); toast.error(d.error || 'Erro ao salvar credenciais'); return }
         toast.success(`Credenciais do ${tipo} salvas!`)
-      } else if (tipo === 'LICENCA') {
-        const res = await fetch('/api/licencas', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            projetoId,
-            numero: licencaForm.numero.trim(),
-            dataEmissao: licencaForm.dataEmissao,
-            dataValidade: licencaForm.dataValidade || null,
-            areaPermitida: licencaForm.areaPermitida || null,
-            atividadePermitida: licencaForm.atividadePermitida || null,
-          }),
-        })
-        if (!res.ok) { const d = await res.json().catch(() => ({})); toast.error(d.error || 'Erro ao registrar licença'); return }
-        toast.success('🏅 Licença registrada! Confira/complete o plano de ação na aba Licenças.')
       }
       setModalEspecial(null)
       carregar()
@@ -564,6 +535,8 @@ export default function TarefasSemanaPage() {
         )}
       </div>
 
+      <ParaResolver />
+
       {/* Seletor de usuário (gestores) + navegação de semana */}
       <div className="flex items-center justify-between flex-wrap gap-3 bg-white rounded-2xl border border-gray-100 p-3 shadow-sm">
         {podeGerenciarEquipe ? (
@@ -825,7 +798,6 @@ export default function TarefasSemanaPage() {
                     <h3 className="font-semibold text-gray-900">
                       {modalEspecial.tipo === 'SIGLA' && '🔑 Credenciais do SIGLA'}
                       {modalEspecial.tipo === 'CTF' && '🔑 Credenciais do CTF'}
-                      {modalEspecial.tipo === 'LICENCA' && '🏅 Licença Obtida'}
                     </h3>
                     <p className="text-xs text-gray-400 mt-0.5">Projeto {modalEspecial.projetoCodigo}</p>
                   </div>
@@ -851,52 +823,6 @@ export default function TarefasSemanaPage() {
                           className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
                           value={credForm.senha}
                           onChange={e => setCredForm(p => ({ ...p, senha: e.target.value }))}
-                        />
-                      </div>
-                    </>
-                  )}
-                  {modalEspecial.tipo === 'LICENCA' && (
-                    <>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Número da licença</label>
-                        <input
-                          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
-                          value={licencaForm.numero}
-                          onChange={e => setLicencaForm(p => ({ ...p, numero: e.target.value }))}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Data de emissão</label>
-                        <input
-                          type="date"
-                          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
-                          value={licencaForm.dataEmissao}
-                          onChange={e => setLicencaForm(p => ({ ...p, dataEmissao: e.target.value }))}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Data de validade</label>
-                        <input
-                          type="date"
-                          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
-                          value={licencaForm.dataValidade}
-                          onChange={e => setLicencaForm(p => ({ ...p, dataValidade: e.target.value }))}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Área permitida (ha)</label>
-                        <input
-                          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
-                          value={licencaForm.areaPermitida}
-                          onChange={e => setLicencaForm(p => ({ ...p, areaPermitida: e.target.value }))}
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1.5">Atividade permitida</label>
-                        <input
-                          className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
-                          value={licencaForm.atividadePermitida}
-                          onChange={e => setLicencaForm(p => ({ ...p, atividadePermitida: e.target.value }))}
                         />
                       </div>
                     </>

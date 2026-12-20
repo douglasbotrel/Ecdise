@@ -142,7 +142,7 @@ model Projeto {
   comentarios    Comentario[]
   historico      HistoricoStatus[]
   pendencias     Pendencia[]
-  licenca        Licenca?
+  licencas       Licenca[]
   logsSigla      LogSIGLA[]
   processos      ProcessoOrgao[]
 
@@ -284,7 +284,7 @@ model AcaoPendencia {
 
 model Licenca {
   id             String    @id @default(cuid())
-  projetoId      String?   @unique
+  projetoId      String?   // um projeto pode ter várias licenças
   clienteId      String?   // preenchido quando a licença não está vinculada a um projeto (cadastro externo/manual)
   numero         String
   tipo           String    @default("ATIVIDADE") // ATIVIDADE (licença ambiental) | OUTORGA (uso de água)
@@ -305,6 +305,7 @@ model Licenca {
   cliente Cliente?  @relation(fields: [clienteId], references: [id])
   planoAcao CondicionanteLicenca[]
 
+  @@index([projetoId])
   @@map("licencas")
 }
 

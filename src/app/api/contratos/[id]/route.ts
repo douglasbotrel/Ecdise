@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { exigirModulo } from '@/lib/permissoes'
-import { montarParcelas, numeroOuNulo, somaParcelas, temRecebimento, valorDaParcela } from '@/lib/parcelas'
+import { montarParcelas, numeroOuNulo, refazerEmAberto, somaParcelas, temRecebimento, valorDaParcela } from '@/lib/parcelas'
 import { hojeDataPura } from '@/lib/indicadores'
 
 export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
@@ -31,7 +31,6 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
 
     // Valores: campo ausente mantém o atual; 0 é um valor válido (ex.: sem sinal)
     let parcelasGeradas = false
-    let aviso: string | null = null
     if (valorTotal !== undefined || valorSinal !== undefined || numeroParcelas !== undefined) {
       const vTotal = numeroOuNulo(valorTotal) ?? contrato.valorTotal ?? 0
       const vSinal = numeroOuNulo(valorSinal) ?? contrato.valorSinal ?? 0
@@ -49,7 +48,17 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
       const mudou = contrato.valorTotal !== vTotal || contrato.valorSinal !== vSinal ||
         contrato.numeroParcelas !== nParcelas || Math.abs(somaParcelas(contrato.pagamentos) - vTotal) > 0.009
       if (mudou && temRecebimento(contrato.pagamentos)) {
-        aviso = 'Valores do contrato salvos, mas as parcelas não foram refeitas porque já há recebimento registrado.'
+        // O que já foi recebido não muda: o saldo é redistribuído nas parcelas em aberto
+        const novas = refazerEmAberto(vTotal, nParcelas, contrato.pagamentos, hojeDataPura())
+        const valoresEditados = contrato.valorTotal !== vTotal || contrato.valorSinal !== vSinal || contrato.numeroParcelas !== nParcelas
+        if (!novas && valoresEditados) {
+          return NextResponse.json({ error: 'O valor total não pode ser menor do que as parcelas já recebidas.' }, { status: 400 })
+        }
+        if (novas) updateData.pagamentos = {
+          deleteMany: { status: { notIn: ['PAGO', 'PARCIAL', 'CANCELADO'] } },
+          create: novas,
+        }
+        parcelasGeradas = !!novas
       } else if (mudou) {
         const dataBase = updateData.dataAssinatura ?? contrato.dataAssinatura ?? hojeDataPura()
         updateData.pagamentos = { deleteMany: {}, create: montarParcelas(vTotal, vSinal, nParcelas, dataBase) }
@@ -126,7 +135,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
       },
     })
 
-    return NextResponse.json({ contrato: contratoAtualizado, parcelasGeradas, aviso })
+    return NextResponse.json({ contrato: contratoAtualizado, parcelasGeradas })
   } catch (error) {
     console.error('Erro ao atualizar contrato:', error)
     return NextResponse.json({ error: 'Erro interno' }, { status: 500 })

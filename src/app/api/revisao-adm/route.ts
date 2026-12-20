@@ -1,0 +1,65 @@
+import { NextResponse } from 'next/server'
+import { prisma } from '@/lib/prisma'
+import { getCurrentUser } from '@/lib/auth'
+import { responderErro } from '@/lib/erroApi'
+import { somaParcelas } from '@/lib/parcelas'
+import { montarRevisao } from '@/lib/revisaoAdm'
+
+export const dynamic = 'force-dynamic'
+
+// GET /api/revisao-adm — o que está fora do lugar e só o ADM pode resolver
+export async function GET() {
+  const user = await getCurrentUser()
+  if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
+  if (!['ADMIN', 'GESTOR_GERAL'].includes(user.role)) {
+    return NextResponse.json({ error: 'Apenas o ADM vê esta lista' }, { status: 403 })
+  }
+  try {
+    const projetoRef = { id: true, codigo: true, imovelNome: true, cliente: { select: { nome: true } } }
+    const projetoAtivo = { excluido: false, etapaPipeline: { not: 'CANCELADO' } }
+    const contratoAtivo = { statusContrato: { notIn: ['DESISTENCIA', 'CANCELADO'] }, projeto: projetoAtivo }
+
+    const [contratos, parciais, semContrato, semResponsavel, servicos] = await Promise.all([
+      prisma.contrato.findMany({
+        where: contratoAtivo,
+        select: {
+          id: true, codigo: true, statusContrato: true, criadoEm: true, valorTotal: true,
+          projeto: { select: projetoRef },
+          pagamentos: { select: { status: true, valor: true } },
+        },
+        orderBy: { criadoEm: 'asc' },
+      }),
+      prisma.pagamento.findMany({
+        where: { status: 'PARCIAL', aprovadoAdm: false, contrato: contratoAtivo },
+        select: { id: true, residual: true, contrato: { select: { projeto: { select: projetoRef } } } },
+      }),
+      prisma.projeto.findMany({
+        where: { excluido: false, etapaPipeline: { in: ['OPERACIONAL', 'EM_EXECUCAO'] }, contrato: null },
+        select: projetoRef, orderBy: { criadoEm: 'asc' },
+      }),
+      prisma.projeto.findMany({
+        where: {
+          excluido: false, etapaPipeline: 'EM_EXECUCAO', responsavelId: null,
+          tarefas: { none: { responsavelId: { not: null } } },
+        },
+        select: projetoRef, orderBy: { criadoEm: 'asc' },
+      }),
+      prisma.tipoServico.findMany({ where: { ativo: true, valor: { lte: 0 } }, select: { nome: true }, orderBy: { nome: 'asc' } }),
+    ])
+
+    const ref = (p: { id: string; codigo: string; imovelNome: string | null; cliente: { nome: string } }) =>
+      ({ id: p.id, codigo: p.codigo, nome: p.imovelNome || p.cliente.nome })
+
+    const itens = montarRevisao({
+      contratos: contratos.map(c => ({ ...c, projeto: ref(c.projeto), somaParcelas: somaParcelas(c.pagamentos) })),
+      parciais: parciais.map(p => ({ id: p.id, residual: p.residual ?? 0, projeto: ref(p.contrato.projeto) })),
+      semContrato: semContrato.map(ref),
+      semResponsavel: semResponsavel.map(ref),
+      servicosSemPreco: servicos.map(s => s.nome),
+    }, new Date())
+
+    return NextResponse.json({ itens })
+  } catch (error) {
+    return responderErro('[revisao-adm GET]', error, user)
+  }
+}

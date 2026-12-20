@@ -51,6 +51,7 @@ export default function ContratosPage() {
   const [projetosAguardando, setProjetosAguardando] = useState<any[]>([])
   const [loading, setLoading]                       = useState(true)
   const [modalOpen, setModalOpen]                   = useState(false)
+  const [projetoInicial, setProjetoInicial]         = useState('')
   const [filtroStatus, setFiltroStatus]             = useState('')
   // Modal de elaboração de contrato
   const [projetoSelecionado, setProjetoSelecionado] = useState<any | null>(null)
@@ -82,6 +83,20 @@ export default function ContratosPage() {
   }, [filtroStatus])
 
   useEffect(() => { load() }, [load])
+
+  // Links do quadro "Para resolver": ?abrir=<contrato>[&editar=1] ou ?projeto=<id> (criar contrato)
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    const abrir = q.get('abrir'), projeto = q.get('projeto')
+    if (!abrir && !projeto) return
+    window.history.replaceState(null, '', '/contratos')
+    if (projeto) { setProjetoInicial(projeto); setModalOpen(true); return }
+    fetch(`/api/contratos/${abrir}`).then(r => r.json()).then(d => {
+      if (!d.contrato) { toast.error(d.error || 'Contrato não encontrado'); return }
+      abrirPopup(d.contrato)
+      setEditandoDados(q.get('editar') === '1')
+    }).catch(() => toast.error('Erro ao abrir o contrato'))
+  }, [])
 
   function abrirPopup(c: any) {
     setContratoAcao(c)
@@ -175,8 +190,7 @@ export default function ContratosPage() {
       })
       const resData = await res.json().catch(() => ({}))
       if (!res.ok) { toast.error(resData.error || 'Erro ao salvar'); return }
-      if (resData.aviso) toast.warning(resData.aviso)
-      else toast.success(resData.parcelasGeradas
+      toast.success(resData.parcelasGeradas
         ? 'Valores salvos e parcelas atualizadas!'
         : 'Dados do contrato atualizados!'
       )
@@ -198,7 +212,7 @@ export default function ContratosPage() {
           <p className="text-gray-500 text-sm mt-1">{contratos.length} contrato(s)</p>
         </div>
         <button
-          onClick={() => setModalOpen(true)}
+          onClick={() => { setProjetoInicial(''); setModalOpen(true) }}
           className="flex items-center gap-2 bg-green-600 hover:bg-green-700 text-white font-semibold px-4 py-2.5 rounded-xl transition-colors"
         >
           <Plus className="w-4 h-4" />
@@ -370,6 +384,7 @@ export default function ContratosPage() {
 
       <ModalContrato
         open={modalOpen}
+        projetoInicial={projetoInicial}
         onClose={() => setModalOpen(false)}
         onSalvo={() => { setModalOpen(false); load() }}
       />

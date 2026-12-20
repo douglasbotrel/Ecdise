@@ -229,6 +229,10 @@ export default function ConfiguracoesPage() {
   }
 
   useEffect(() => { loadDados() }, [aba])
+  // Link do quadro "Para resolver"
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('aba') === 'servicos') setAba('servicos')
+  }, [])
 
   async function loadDados() {
     setLoading(true)

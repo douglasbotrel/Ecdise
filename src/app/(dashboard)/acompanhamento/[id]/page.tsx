@@ -16,6 +16,8 @@ import SenhaRevelavel from '@/components/SenhaRevelavel'
 import { formatDate, hojeISO } from '@/lib/utils'
 import { ehDataPura } from '@/lib/indicadores'
 import { agruparPorProcesso, categoriaPendencia, textoPrazo, type CategoriaPendencia } from '@/lib/pendencias'
+import { ModalLicenca } from '@/components/modals/ModalLicenca'
+import { CartaoLicencas } from '@/components/CartaoLicencas'
 import ExcluirProjetoButton from '@/components/ExcluirProjetoButton'
 
 // ── Categorização visual das pendências (calculada a partir de status + prazo) ──
@@ -204,13 +206,9 @@ export default function AcompanhamentoDetalhe() {
     finally { setSalvandoCredSigla(false) }
   }
 
-  // Modal Licença Concedida
-  const [modalLicenca, setModalLicenca]   = useState(false)
-  useLockBodyScroll(!!(modalPendencia || modalLicenca))
-  const [licencaForm, setLicencaForm]     = useState({
-    numero: '', dataEmissao: '', dataValidade: '', condicionantes: '', documentoUrl: '',
-  })
-  const [salvandoLicenca, setSalvandoLicenca] = useState(false)
+  // Modal de licença ({ licenca: null } = registrar nova)
+  const [modalLicenca, setModalLicenca] = useState<{ licenca: any | null } | null>(null)
+  useLockBodyScroll(modalPendencia)
 
   const HOJE_STR = hojeISO()
 
@@ -404,53 +402,6 @@ export default function AcompanhamentoDetalhe() {
     }
   }
 
-  // ── Licença concedida ───────────────────────────────────────────
-  function abrirModalLicenca() {
-    setLicencaForm({
-      numero: projeto?.licenca?.numero || '',
-      dataEmissao: projeto?.licenca?.dataEmissao ? projeto.licenca.dataEmissao.split('T')[0] : HOJE_STR,
-      dataValidade: projeto?.licenca?.dataValidade ? projeto.licenca.dataValidade.split('T')[0] : '',
-      condicionantes: projeto?.licenca?.condicionantes || '',
-      documentoUrl: projeto?.licenca?.documentoUrl || '',
-    })
-    setModalLicenca(true)
-  }
-
-  async function salvarLicenca() {
-    if (!licencaForm.numero.trim() || !licencaForm.dataEmissao) {
-      toast.error('Informe o número da licença e a data de emissão')
-      return
-    }
-    setSalvandoLicenca(true)
-    try {
-      const res = await fetch('/api/licencas', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          projetoId: id,
-          editarExistente: !!projeto?.licenca,
-          numero: licencaForm.numero.trim(),
-          dataEmissao: licencaForm.dataEmissao,
-          dataValidade: licencaForm.dataValidade || null,
-          condicionantes: licencaForm.condicionantes || null,
-          documentoUrl: licencaForm.documentoUrl || null,
-        }),
-      })
-      if (!res.ok) {
-        const d = await res.json()
-        toast.error(d.error || 'Erro ao registrar licença')
-        return
-      }
-      toast.success('🎉 Licença registrada com sucesso!')
-      setModalLicenca(false)
-      loadProjeto()
-    } catch {
-      toast.error('Erro ao registrar licença')
-    } finally {
-      setSalvandoLicenca(false)
-    }
-  }
-
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -461,7 +412,7 @@ export default function AcompanhamentoDetalhe() {
   if (!projeto) return null
 
   const pendencias = projeto.pendencias || []
-  const licenciado  = !!projeto.licenca
+  const licenciado  = projeto.licencas?.length > 0
   const grupos = agruparPorProcesso<any, any>(processos, pendencias, HOJE_STR)
   // A licença é uma por projeto: com mais de um protocolo, os outros seguem em andamento
   const podeCriarPendencia = !licenciado || processos.length > 1
@@ -703,12 +654,12 @@ export default function AcompanhamentoDetalhe() {
           </div>
 
           <div className="flex items-center gap-2 w-full sm:w-auto">
-            {!licenciado && podeLicencas && (
+            {podeLicencas && (
               <button
-                onClick={abrirModalLicenca}
+                onClick={() => setModalLicenca({ licenca: null })}
                 className="flex items-center justify-center gap-2 px-4 py-2.5 bg-green-600 hover:bg-green-700 text-white rounded-xl text-sm font-semibold transition-colors flex-1 sm:flex-none"
               >
-                <Award className="w-4 h-4" /> Licença Concedida
+                <Award className="w-4 h-4" /> Registrar Licença
               </button>
             )}
             <ExcluirProjetoButton
@@ -1001,52 +952,7 @@ export default function AcompanhamentoDetalhe() {
         })()}
       </div>
 
-      {/* ── Licença concedida (se existir) ─────────────────────── */}
-      {licenciado && (
-        <div className="bg-white rounded-2xl border border-green-100 p-4 sm:p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-semibold text-gray-900 flex items-center gap-2">
-              <Award className="w-4 h-4 text-green-600" /> Licença
-            </h3>
-            {podeLicencas && <button
-              onClick={abrirModalLicenca}
-              className="text-xs text-green-600 hover:text-green-700 font-medium"
-            >
-              Editar
-            </button>}
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            <div>
-              <span className="text-xs text-gray-400">Número</span>
-              <p className="font-semibold text-sm text-gray-900">{projeto.licenca.numero}</p>
-            </div>
-            <div>
-              <span className="text-xs text-gray-400">Data de Emissão</span>
-              <p className="font-semibold text-sm text-gray-900">{formatDate(projeto.licenca.dataEmissao)}</p>
-            </div>
-            <div>
-              <span className="text-xs text-gray-400">Validade</span>
-              <p className="font-semibold text-sm text-gray-900">{projeto.licenca.dataValidade ? formatDate(projeto.licenca.dataValidade) : '—'}</p>
-            </div>
-            <div>
-              <span className="text-xs text-gray-400">Documento</span>
-              {projeto.licenca.documentoUrl ? (
-                <a href={projeto.licenca.documentoUrl} target="_blank" rel="noopener noreferrer" className="block font-semibold text-sm text-green-600 hover:underline truncate">
-                  Abrir arquivo
-                </a>
-              ) : (
-                <p className="font-semibold text-sm text-gray-400">—</p>
-              )}
-            </div>
-          </div>
-          {projeto.licenca.condicionantes && (
-            <div className="mt-3 pt-3 border-t border-gray-50">
-              <span className="text-xs text-gray-400">Condicionantes</span>
-              <p className="text-sm text-gray-700 whitespace-pre-wrap">{projeto.licenca.condicionantes}</p>
-            </div>
-          )}
-        </div>
-      )}
+      <CartaoLicencas licencas={projeto.licencas || []} onEditar={podeLicencas ? l => setModalLicenca({ licenca: l }) : undefined} />
 
       {/* ══════════════════════════════════════════════════════
           MODAL VERIFICAR AGORA
@@ -1195,99 +1101,12 @@ export default function AcompanhamentoDetalhe() {
           MODAL LICENÇA CONCEDIDA
           ══════════════════════════════════════════════════════ */}
       {modalLicenca && (
-        <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md overflow-hidden modal-panel-flex flex flex-col">
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 flex-shrink-0">
-              <div>
-                <h2 className="font-bold text-gray-900">🏅 Licença Concedida</h2>
-                <p className="text-xs text-gray-500 mt-0.5">Registre os dados da licença emitida pelo órgão</p>
-              </div>
-              <button
-                onClick={() => setModalLicenca(false)}
-                className="p-1.5 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Formulário */}
-            <div className="px-6 py-5 space-y-4 overflow-y-auto flex-1">
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Número da Licença</label>
-                <input
-                  type="text"
-                  value={licencaForm.numero}
-                  onChange={e => setLicencaForm(p => ({ ...p, numero: e.target.value }))}
-                  placeholder="Ex: LO 1234/2026"
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                  autoFocus
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Data de Emissão</label>
-                  <input
-                    type="date"
-                    value={licencaForm.dataEmissao}
-                    onChange={e => setLicencaForm(p => ({ ...p, dataEmissao: e.target.value }))}
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                  />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5">Data de Validade</label>
-                  <input
-                    type="date"
-                    value={licencaForm.dataValidade}
-                    onChange={e => setLicencaForm(p => ({ ...p, dataValidade: e.target.value }))}
-                    className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Condicionantes</label>
-                <textarea
-                  value={licencaForm.condicionantes}
-                  onChange={e => setLicencaForm(p => ({ ...p, condicionantes: e.target.value }))}
-                  placeholder="Condições impostas pelo órgão para a manutenção da licença"
-                  rows={3}
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-500 resize-none"
-                />
-              </div>
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5">Documento da Licença</label>
-                <input
-                  type="text"
-                  value={licencaForm.documentoUrl}
-                  onChange={e => setLicencaForm(p => ({ ...p, documentoUrl: e.target.value }))}
-                  placeholder="Link/caminho do arquivo (upload em breve)"
-                  className="w-full px-3 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
-                />
-                <p className="text-xs text-gray-400 mt-1">
-                  O upload direto de arquivo ainda será implementado — por ora, informe um link/caminho.
-                </p>
-              </div>
-            </div>
-
-            {/* Ações do modal */}
-            <div className="px-6 pb-5 pt-3 flex gap-2 flex-shrink-0 border-t border-gray-50">
-              <button
-                onClick={salvarLicenca}
-                disabled={salvandoLicenca}
-                className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-green-600 hover:bg-green-700 disabled:opacity-50 text-white rounded-xl text-sm font-semibold transition-colors"
-              >
-                {salvandoLicenca ? <Loader2 className="w-4 h-4 animate-spin" /> : '💾'}
-                Salvar Licença
-              </button>
-              <button
-                onClick={() => setModalLicenca(false)}
-                className="px-5 py-2.5 border border-gray-200 text-gray-600 hover:bg-gray-50 rounded-xl text-sm font-medium"
-              >
-                Cancelar
-              </button>
-            </div>
-          </div>
-        </div>
+        <ModalLicenca
+          projetoId={id}
+          licenca={modalLicenca.licenca}
+          onClose={() => setModalLicenca(null)}
+          onSalvo={() => { setModalLicenca(null); loadProjeto() }}
+        />
       )}
 
       {modalProcesso && (

@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
 }
 
 // POST /api/licencas — cria uma licença nova.
-// Se vier projetoId: vincula ao projeto (upsert, mantendo o comportamento 1:1 já existente).
+// Se vier projetoId: vincula ao projeto, que pode ter várias (ex.: licença ambiental + outorga).
 // Se vier só clienteId (sem projetoId): cria uma licença "solta" — cadastro manual/externo,
 // sem ter passado pelo pipeline (não terá código PRJ-00XX).
 export async function POST(request: NextRequest) {
@@ -69,6 +69,7 @@ export async function POST(request: NextRequest) {
     if (!projetoId && !clienteId) {
       return NextResponse.json({ error: 'Informe o projeto vinculado ou, na falta dele, o cliente da licença' }, { status: 400 })
     }
+    const numeroLimpo = String(numero).trim()
     const tipoLicenca = normalizarTipoLicenca(tipo)
     const agua = ehTipoAgua(tipoLicenca)
 
@@ -77,19 +78,15 @@ export async function POST(request: NextRequest) {
       projeto = await prisma.projeto.findUnique({ where: { id: projetoId } })
       if (!projeto) return NextResponse.json({ error: 'Projeto não encontrado' }, { status: 404 })
 
-      // Hoje cabe uma licença por projeto: um número diferente só substitui a
-      // existente quando a tela está editando aquela licença.
-      const existente = await prisma.licenca.findUnique({ where: { projetoId }, select: { numero: true } })
-      if (existente && existente.numero !== numero && body.editarExistente !== true) {
-        return NextResponse.json(
-          { error: `Este projeto já tem a licença nº ${existente.numero}. Edite-a, ou cadastre a nova sem vincular ao projeto (informando só o cliente).` },
-          { status: 409 }
-        )
+      // Várias licenças por projeto, mas não a mesma duas vezes (duplo clique, recadastro)
+      const repetida = await prisma.licenca.findFirst({ where: { projetoId, numero: numeroLimpo }, select: { id: true } })
+      if (repetida) {
+        return NextResponse.json({ error: `A licença nº ${numeroLimpo} já está neste projeto. Use Editar para alterá-la.` }, { status: 409 })
       }
     }
 
     const dadosBase = {
-      numero,
+      numero: numeroLimpo,
       tipo: tipoLicenca,
       dataEmissao: new Date(dataEmissao),
       dataValidade: dataValidade ? new Date(dataValidade) : null,
@@ -105,22 +102,9 @@ export async function POST(request: NextRequest) {
       documentoUrl: documentoUrl || null,
     }
 
-    // Ao atualizar, só mexe no que a tela enviou (telas menores não mandam tudo).
-    // Campo vazio só apaga o valor quando a tela carregou a licença para editar.
-    const dadosUpdate = Object.fromEntries(
-      Object.entries(dadosBase).filter(([campo, valor]) =>
-        body[campo] !== undefined && (valor !== null || body.editarExistente === true))
-    )
-
-    const licenca = projetoId
-      ? await prisma.licenca.upsert({
-          where: { projetoId },
-          update: dadosUpdate,
-          create: { projetoId, clienteId: clienteId || null, ...dadosBase },
-        })
-      : await prisma.licenca.create({
-          data: { clienteId, ...dadosBase },
-        })
+    const licenca = await prisma.licenca.create({
+      data: { projetoId: projetoId || null, clienteId: clienteId || null, ...dadosBase },
+    })
 
     // Cria os itens do plano de ação, se vieram junto
     if (Array.isArray(planoAcao) && planoAcao.length > 0) {

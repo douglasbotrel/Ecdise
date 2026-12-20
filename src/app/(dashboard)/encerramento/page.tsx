@@ -28,7 +28,7 @@ function valorAutomatico(projeto: any, itemId: string): boolean {
     case 'pagamento_quitado':
       return projeto.contrato?.quitado === true // calculado no servidor a partir das parcelas
     case 'protocolo_emitido':
-      return !!projeto.protocoloData || !!projeto.licenca
+      return !!projeto.protocoloData || projeto.licencas?.length > 0
     default:
       return false
   }

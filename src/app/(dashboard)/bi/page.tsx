@@ -30,7 +30,7 @@ const TEMPOS = [
     formula: 'Data do protocolo menos início da execução.', inicio: 'Início', fim: 'Protocolo',
   },
   {
-    chave: 'licenca', cor: 'bg-emerald-500', unidade: 'projeto(s)', rota: '/acompanhamento',
+    chave: 'licenca', cor: 'bg-emerald-500', unidade: 'licença(s)', rota: '/acompanhamento',
     titulo: 'Tempo médio até a Licença (protocolo no órgão até a emissão)',
     formula: 'Data de Emissão informada na licença menos a data do protocolo. O dia do clique em "Licença Concedida" não entra na conta.',
     inicio: 'Protocolo', fim: 'Emissão',

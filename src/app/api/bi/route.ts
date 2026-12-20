@@ -88,11 +88,11 @@ export async function GET(request: NextRequest) {
       }),
       // Do protocolo até a Data de Emissão informada na licença (não é o dia do clique)
       prisma.projeto.findMany({
-        where: { licenca: { isNot: null }, excluido: false },
+        where: { licencas: { some: {} }, excluido: false },
         select: {
           ...identificacao,
           protocoloData: true,
-          licenca: { select: { dataEmissao: true, criadoEm: true } },
+          licencas: { select: { numero: true, dataEmissao: true, criadoEm: true }, orderBy: { dataEmissao: 'asc' } },
           processos: { select: { data: true, criadoEm: true }, orderBy: [{ data: 'asc' }, { criadoEm: 'asc' }] },
         },
       }),
@@ -111,15 +111,16 @@ export async function GET(request: NextRequest) {
       }
     }), 'Sem data de início da execução', 'Protocolo sem data informada')
 
-    const tempoLicenca = resumoTempo(projetosComLicenca.map(p => {
+    const tempoLicenca = resumoTempo(projetosComLicenca.flatMap(p => p.licencas.map(l => {
       const avisos: string[] = []
       const proc = p.processos[0]
       // Os formulários sugerem a data de hoje: iguais ao dia do cadastro podem não ter sido corrigidas
       if (proc && chaveDia(proc.data) === chaveDia(proc.criadoEm)) avisos.push('Protocolo com a data do dia do cadastro')
-      if (chaveDia(p.licenca!.dataEmissao) === chaveDia(p.licenca!.criadoEm)) avisos.push('Emissão com a data do dia do cadastro')
+      if (chaveDia(l.dataEmissao) === chaveDia(l.criadoEm)) avisos.push('Emissão com a data do dia do cadastro')
       if (p.processos.length > 1) avisos.push(`${p.processos.length} protocolos: conta a partir do mais antigo`)
-      return { ...ident(p), inicio: dataProtocolo(p.protocoloData), fim: p.licenca!.dataEmissao, avisos }
-    }), 'Protocolo sem data informada', 'Licença sem data de emissão')
+      const i = ident(p)
+      return { ...i, nome: p.licencas.length > 1 ? `${i.nome} · licença ${l.numero}` : i.nome, inicio: dataProtocolo(p.protocoloData), fim: l.dataEmissao, avisos }
+    })), 'Protocolo sem data informada', 'Licença sem data de emissão')
 
     const tempoPendencia = resumoTempo(pendenciasResolvidas.map(p => {
       const i = ident(p.projeto)

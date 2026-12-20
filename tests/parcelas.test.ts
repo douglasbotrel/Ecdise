@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { contratoQuitado, montarParcelas, numeroOuNulo, somaParcelas, somarMeses, valorDaParcela } from '../src/lib/parcelas.ts'
+import { contratoQuitado, montarParcelas, numeroOuNulo, refazerEmAberto, somaParcelas, somarMeses, valorDaParcela } from '../src/lib/parcelas.ts'
 import { montarTarefasPadrao } from '../src/lib/tarefasPadrao.ts'
 
 const base = new Date('2026-01-31T00:00:00Z')
@@ -53,4 +53,18 @@ test('tarefas padrão: prefixo do serviço, ordem contínua, aceita texto simple
     { nome: 'CAR', tarefasPadrao: '["C"]' },
   ])
   assert.deepEqual(t.map(x => [x.titulo, x.etapa, x.ordem]), [['[Outorga] A', 'CAMPO', 1], ['[Outorga] B', null, 2], ['[CAR] C', null, 3]])
+})
+
+test('refazer com recebimento: mantém o pago, divide o saldo e aproveita os vencimentos', () => {
+  const d = (s: string) => new Date(s + 'T00:00:00Z')
+  const pags = [
+    { status: 'PAGO', valor: 200, numeroParcela: 0, dataVencimento: d('2026-01-10') },
+    { status: 'PAGO', valor: 300, numeroParcela: 1, dataVencimento: d('2026-02-10') },
+    { status: 'PENDENTE', valor: 300, numeroParcela: 2, dataVencimento: d('2026-03-10') },
+  ]
+  const novas = refazerEmAberto(1100, 3, pags, base)!
+  assert.deepEqual(novas.map(p => [p.valor, p.numeroParcela, p.dataVencimento.toISOString().slice(0, 10)]),
+    [[300, 2, '2026-03-10'], [300, 3, '2026-04-10']])
+  assert.equal(refazerEmAberto(400, 3, pags, base), null)
+  assert.deepEqual(refazerEmAberto(500, 3, pags, base), [])
 })

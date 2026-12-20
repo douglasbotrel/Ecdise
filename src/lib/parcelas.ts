@@ -86,3 +86,39 @@ export function contratoQuitado(valorTotal: number | null | undefined, pagamento
   if (ativos.length === 0) return false
   return ativos.every(p => p.status === 'PAGO' || (p.status === 'PARCIAL' && !!p.aprovadoAdm))
 }
+
+// Contrato que já recebeu algo: mantém o recebido e divide o saldo nas parcelas que faltam,
+// aproveitando os vencimentos em aberto. null = o total é menor do que o já recebido.
+export function refazerEmAberto(
+  total: number,
+  parcelas: number,
+  pagamentos: (PagamentoBase & { dataVencimento: Date; numeroParcela?: number | null })[],
+  hoje: Date,
+): ParcelaNova[] | null {
+  const recebidos = pagamentos.filter(p => p.status === 'PAGO' || p.status === 'PARCIAL')
+  const saldo = centavos(total) - recebidos.reduce((s, p) => s + centavos(p.valor), 0)
+  if (saldo < 0) return null
+  if (saldo === 0) return []
+  const parcelasRecebidas = recebidos.filter(p => (p.numeroParcela ?? 0) > 0)
+  const n = Math.max(1, parcelas - parcelasRecebidas.length)
+  const ultimoNumero = Math.max(0, ...parcelasRecebidas.map(p => p.numeroParcela ?? 0))
+  const datas = pagamentos
+    .filter(p => !recebidos.includes(p) && p.status !== 'CANCELADO')
+    .map(p => p.dataVencimento)
+    .sort((a, b) => a.getTime() - b.getTime())
+    .slice(-n)
+  const base = datas[datas.length - 1] ?? hoje
+  const cada = Math.floor(saldo / n)
+  return Array.from({ length: n }, (_, i) => {
+    const ultima = i === n - 1
+    const numero = ultimoNumero + i + 1
+    return {
+      tipo: ultima ? 'PAGAMENTO_FINAL' : 'PARCELA',
+      descricao: ultima ? 'Pagamento Final' : `Parcela ${numero}/${ultimoNumero + n}`,
+      valor: (ultima ? saldo - cada * (n - 1) : cada) / 100,
+      dataVencimento: datas[i] ?? somarMeses(base, i - datas.length + 1),
+      numeroParcela: numero,
+      status: 'PENDENTE',
+    }
+  })
+}

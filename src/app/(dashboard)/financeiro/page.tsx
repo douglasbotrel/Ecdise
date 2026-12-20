@@ -84,6 +84,18 @@ export default function FinanceiroPage() {
     fetch('/api/auth/me').then(r => r.json()).then(d => setCurrentUser(d.usuario || null))
   }, [])
 
+  // Link do quadro "Para resolver": ?aprovar=<pagamento> abre a decisão do parcial
+  useEffect(() => {
+    const alvo = new URLSearchParams(window.location.search).get('aprovar')
+    if (!alvo || pagamentos.length === 0) return
+    window.history.replaceState(null, '', '/financeiro')
+    const p = pagamentos.find(x => x.id === alvo)
+    if (!p) return
+    setExpandidos(new Set([p.contratoId]))
+    setModalAprovar({ id: p.id, valor: p.valor, valorRecebido: p.valorRecebido, residual: p.residual })
+    setMotivoAprovar('')
+  }, [pagamentos])
+
   const isAdmin = ['ADMIN', 'GESTOR_GERAL'].includes(currentUser?.role)
 
   // ── Group by contrato ──────────────────────────────────────

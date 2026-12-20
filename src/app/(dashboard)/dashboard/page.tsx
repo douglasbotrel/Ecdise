@@ -6,6 +6,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 import { Briefcase, FileText, MapPin, DollarSign, TrendingUp, AlertTriangle, Clock, CheckCircle, Search, ArrowRight, User } from 'lucide-react'
 import { formatDate, formatCurrency } from '@/lib/utils'
 import Link from 'next/link'
+import { ParaResolver } from '@/components/ParaResolver'
 import { ModalProjeto } from '@/components/modals/ModalProjeto'
 
 // Labels e cores do pipeline
@@ -735,6 +736,6 @@ export default function DashboardPage() {
     case 'gestor_operacional': return <ViewGestorOperacional dados={dados} />
     case 'financeiro':         return <ViewFinanceiro dados={dados} />
     case 'contratos':          return <ViewContratos dados={dados} />
-    default:                   return <ViewAdmin dados={dados} />
+    default:                   return <div className="space-y-6"><ParaResolver /><ViewAdmin dados={dados} /></div>
   }
 }

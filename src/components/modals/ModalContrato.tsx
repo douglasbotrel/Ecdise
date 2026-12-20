@@ -10,9 +10,10 @@ interface ModalContratoProps {
   open: boolean
   onClose: () => void
   onSalvo: () => void
+  projetoInicial?: string // já abre com este projeto escolhido
 }
 
-export function ModalContrato({ open, onClose, onSalvo }: ModalContratoProps) {
+export function ModalContrato({ open, onClose, onSalvo, projetoInicial }: ModalContratoProps) {
   useLockBodyScroll(open)
   const [projetos, setProjetos]   = useState<any[]>([])
   const [loading, setLoading]     = useState(false)
@@ -45,7 +46,12 @@ export function ModalContrato({ open, onClose, onSalvo }: ModalContratoProps) {
     const res = await fetch('/api/projetos?etapas=AGUARDANDO_CONTRATO,AGUARDANDO_SINAL,OPERACIONAL,EM_EXECUCAO&limit=500')
     if (res.ok) {
       const data = await res.json()
-      setProjetos(data.projetos.filter((p: any) => !p.contrato))
+      const semContrato = data.projetos.filter((p: any) => !p.contrato)
+      setProjetos(semContrato)
+      const inicial = projetoInicial && semContrato.find((p: any) => p.id === projetoInicial)
+      if (inicial) {
+        setForm(f => ({ ...f, projetoId: inicial.id, clienteId: inicial.clienteId, valorTotal: inicial.valorProposto?.toString() || '' }))
+      }
     }
   }
 

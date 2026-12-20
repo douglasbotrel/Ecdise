@@ -138,7 +138,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
             }
           }
         },
-        licenca: true,
+        licencas: { orderBy: { dataEmissao: 'asc' } },
       }
     })
 
