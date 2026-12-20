@@ -39,10 +39,9 @@ export async function POST(request: NextRequest) {
         })
       : null
     if (b.projetoId && !projeto) return NextResponse.json({ error: 'Projeto não encontrado' }, { status: 404 })
-    const semPermissao = await motivoSemPermissaoEnvio(user, { categoria, tipo, projetoId: projeto?.id ?? null })
-    if (semPermissao) return NextResponse.json({ error: semPermissao }, { status: 403 })
-
     const entidadeId = b.entidadeId ? String(b.entidadeId) : null
+    const semPermissao = await motivoSemPermissaoEnvio(user, { categoria, tipo, projetoId: projeto?.id ?? null, entidadeId })
+    if (semPermissao) return NextResponse.json({ error: semPermissao }, { status: 403 })
     if (tipo === 'tarefa' && entidadeId && !(await tarefaDoProjeto(entidadeId, projeto?.id ?? null))) {
       return NextResponse.json({ error: 'Tarefa não encontrada neste projeto' }, { status: 400 })
     }

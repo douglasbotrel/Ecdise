@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { exigirModulo } from '@/lib/permissoes'
+import { filtroDeArquivos } from '@/lib/arquivos'
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -20,7 +21,8 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
 
     if (!vistoria) return NextResponse.json({ error: 'Vistoria não encontrada' }, { status: 404 })
 
-    return NextResponse.json({ vistoria })
+    const visivel = await filtroDeArquivos(user, [vistoria.projetoId])
+    return NextResponse.json({ vistoria: { ...vistoria, documentos: vistoria.documentos.filter(visivel) } })
   } catch {
     return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
   }

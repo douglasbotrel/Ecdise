@@ -1,8 +1,7 @@
-import type { Documento } from '@prisma/client'
 import type { JWTPayload } from './auth'
 import { podeAcessarModulo } from './permissoes'
 import { prisma } from './prisma'
-import { MODULOS_RESTRITOS as MODULOS, modulosExigidosNoEnvio } from './categoriasArquivo'
+import { pastaDoDocumento, pastaDoEnvio, pastaLiberada } from './categoriasArquivo'
 
 export const EXTENSOES_PERMITIDAS = [
   '.pdf', '.kml', '.kmz',
@@ -14,61 +13,69 @@ export function extensaoPermitida(nome: string): boolean {
   return EXTENSOES_PERMITIDAS.some(ext => nome.toLowerCase().endsWith(ext))
 }
 
-const MODULOS_GERAIS = ['comercial', 'clientes', 'contratos', 'operacional', 'acompanhamento', 'licencas', 'encerramento']
-
-// Quem abre um arquivo: quem enviou, quem tem o módulo, ou quem trabalha no projeto
-// (este último só para documentos comuns, não para contrato e comprovante).
-// Contrato, comprovante e crédito rural só para quem tem o módulo (ou enviou).
-// Usada para esconder esses arquivos das listas de quem não pode abri-los.
-export function podeVerCategoria(user: JWTPayload, doc: { categoria: string | null; uploadadoPor: string | null }): boolean {
-  const restrito = MODULOS[doc.categoria || '']
-  return !restrito || doc.uploadadoPor === user.id || restrito.some(m => podeAcessarModulo(user, m))
-}
-
 // Um arquivo de tarefa precisa ser de uma tarefa do mesmo projeto
 export async function tarefaDoProjeto(tarefaId: string, projetoId: string | null): Promise<boolean> {
   if (!projetoId) return false
   return (await prisma.tarefa.count({ where: { id: tarefaId, projetoId } })) > 0
 }
 
-export async function podeVerArquivo(user: JWTPayload, doc: Pick<Documento, 'uploadadoPor' | 'categoria' | 'projetoId'>): Promise<boolean> {
+type DocPasta = { categoria: string | null; uploadadoPor: string | null; projetoId: string | null; tarefaId?: string | null; vistoriaId?: string | null }
+
+// Quem abre um arquivo: quem enviou, quem tem um módulo da pasta dele (o ADMIN tem
+// todos) ou quem trabalha no projeto (só pastas comuns). Regras em categoriasArquivo.
+export async function podeVerArquivo(user: JWTPayload, doc: DocPasta): Promise<boolean> {
   if (doc.uploadadoPor === user.id) return true
-  const restrito = MODULOS[doc.categoria || '']
-  if ((restrito || MODULOS_GERAIS).some(m => podeAcessarModulo(user, m))) return true
-  if (restrito || !doc.projetoId) return false
-  return trabalhaNoProjeto(user, doc.projetoId)
+  const pasta = pastaDoDocumento(doc)
+  const temModulo = (m: string) => podeAcessarModulo(user, m)
+  if (pastaLiberada(pasta, temModulo, false)) return true
+  return !!doc.projetoId && pastaLiberada(pasta, temModulo, await trabalhaNoProjeto(user, doc.projetoId))
+}
+
+// Para listas: consulta uma vez em quais projetos a pessoa trabalha e devolve o filtro
+export async function filtroDeArquivos(user: JWTPayload, projetoIds: (string | null)[]): Promise<(d: DocPasta) => boolean> {
+  const temModulo = (m: string) => podeAcessarModulo(user, m)
+  const ids = Array.from(new Set(projetoIds.filter((x): x is string => !!x)))
+  const meus = new Set(ids.length
+    ? (await prisma.projeto.findMany({ where: { id: { in: ids }, ...ondeTrabalha(user) }, select: { id: true } })).map(p => p.id)
+    : [])
+  return d => d.uploadadoPor === user.id || pastaLiberada(pastaDoDocumento(d), temModulo, !!d.projetoId && meus.has(d.projetoId))
 }
 
 // Conferido no servidor antes de gravar qualquer arquivo: só envia para uma pasta
 // quem poderia abrir o que está nela. Devolve a mensagem de erro, ou null se pode.
-//   - Contrato, Financeiro e Crédito Rural: só quem tem o módulo (o ADMIN tem todos).
-//   - Demais pastas de um projeto: quem tem um módulo geral ou trabalha no projeto.
-//   - Licença sem projeto (pasta do cliente) e envios sem projeto: só com um módulo geral.
+// Confere a pasta de destino e a pasta em que o arquivo será mostrado depois.
 export async function motivoSemPermissaoEnvio(
   user: JWTPayload,
-  alvo: { categoria: string; tipo: string; projetoId: string | null },
+  alvo: { categoria: string; tipo: string; projetoId: string | null; entidadeId?: string | null },
 ): Promise<string | null> {
-  const exigidos = modulosExigidosNoEnvio(alvo.categoria, alvo.tipo)
-  if (exigidos.some(g => !g.some(m => podeAcessarModulo(user, m)))) {
-    return 'Você não tem permissão para enviar arquivos para esta pasta'
+  const pastas = Array.from(new Set([
+    pastaDoEnvio(alvo.categoria, alvo.tipo),
+    pastaDoDocumento({ categoria: alvo.categoria, tarefaId: alvo.tipo === 'tarefa' ? alvo.entidadeId : null, vistoriaId: alvo.tipo === 'vistoria' ? alvo.entidadeId : null }),
+  ]))
+  const temModulo = (m: string) => podeAcessarModulo(user, m)
+  let trabalha: boolean | null = null
+  for (const pasta of pastas) {
+    if (pastaLiberada(pasta, temModulo, false)) continue
+    if (trabalha === null) trabalha = !!alvo.projetoId && (await trabalhaNoProjeto(user, alvo.projetoId))
+    if (!pastaLiberada(pasta, temModulo, trabalha)) {
+      return `Você não tem permissão para enviar arquivos para a pasta ${pasta}`
+    }
   }
-  if (exigidos.length) return null
-  if (MODULOS_GERAIS.some(m => podeAcessarModulo(user, m))) return null
-  if (alvo.projetoId && (await trabalhaNoProjeto(user, alvo.projetoId))) return null
-  return 'Você não tem permissão para enviar arquivos para este projeto'
+  return null
+}
+
+function ondeTrabalha(user: JWTPayload) {
+  return {
+    OR: [
+      { responsavelId: user.id }, { supervisorId: user.id }, { analistaRapidoId: user.id }, { gestorResponsavelId: user.id },
+      { tarefas: { some: { responsavelId: user.id } } },
+      { vistorias: { some: { responsavelId: user.id } } },
+    ],
+  }
 }
 
 async function trabalhaNoProjeto(user: JWTPayload, projetoId: string): Promise<boolean> {
-  return (await prisma.projeto.count({
-    where: {
-      id: projetoId,
-      OR: [
-        { responsavelId: user.id }, { supervisorId: user.id }, { analistaRapidoId: user.id }, { gestorResponsavelId: user.id },
-        { tarefas: { some: { responsavelId: user.id } } },
-        { vistorias: { some: { responsavelId: user.id } } },
-      ],
-    },
-  })) > 0
+  return (await prisma.projeto.count({ where: { id: projetoId, ...ondeTrabalha(user) } })) > 0
 }
 
 export async function registrarDocumento(d: {

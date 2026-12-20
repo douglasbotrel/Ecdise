@@ -39,7 +39,7 @@ export async function POST(request: NextRequest) {
     if (projetoId && !(await prisma.projeto.count({ where: { id: projetoId, excluido: false } }))) {
       return NextResponse.json({ error: 'Projeto não encontrado' }, { status: 404 })
     }
-    const semPermissao = await motivoSemPermissaoEnvio(user, { categoria, tipo, projetoId })
+    const semPermissao = await motivoSemPermissaoEnvio(user, { categoria, tipo, projetoId, entidadeId })
     if (semPermissao) return NextResponse.json({ error: semPermissao }, { status: 403 })
 
     if (tipo === 'tarefa' && entidadeId && !(await tarefaDoProjeto(entidadeId, projetoId))) {

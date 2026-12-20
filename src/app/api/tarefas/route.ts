@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
+import { filtroDeArquivos } from '@/lib/arquivos'
 
 const PODE_DEFINIR_DATA_CAMPO = ['ADMIN', 'GESTOR_CAMPO', 'GESTOR_GERAL', 'GESTOR_OPERACIONAL']
 
@@ -39,7 +40,8 @@ export async function GET(request: NextRequest) {
       orderBy: [{ ordem: 'asc' }, { criadoEm: 'asc' }]
     })
 
-    return NextResponse.json({ tarefas })
+    const visivel = await filtroDeArquivos(user, tarefas.map(t => t.projetoId))
+    return NextResponse.json({ tarefas: tarefas.map(t => ({ ...t, documentos: t.documentos.filter(visivel) })) })
   } catch {
     return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
   }

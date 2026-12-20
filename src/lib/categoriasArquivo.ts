@@ -44,20 +44,41 @@ export function subpastaDaCategoria(valor: string | null | undefined): string | 
   return TODAS.find(c => c.value === valor)?.subpasta ?? null
 }
 
-// Categorias que só quem tem o módulo pode ver e enviar (o ADMIN tem todos)
-export const MODULOS_RESTRITOS: Record<string, string[]> = {
-  COMPROVANTE: ['financeiro'],
-  CREDITO_RURAL: ['credito-rural'],
-  CONTRATO: ['contratos', 'financeiro', 'comercial'],
+// ── Permissão por pasta ─────────────────────────────────────────────
+// Cada pasta do projeto no Drive é liberada por módulos. ADMIN e GESTOR_GERAL têm
+// todos os módulos e, portanto, veem tudo. Quem trabalha no projeto (responsável,
+// supervisor, tarefa, vistoria) vê também as pastas comuns dele, mas nunca as restritas.
+export const MODULOS_DA_PASTA: Record<string, string[]> = {
+  'Documentos':    ['comercial', 'clientes', 'contratos', 'operacional', 'acompanhamento', 'licencas', 'campo', 'encerramento'],
+  'Contrato':      ['contratos', 'comercial', 'financeiro'],
+  'Financeiro':    ['financeiro'],
+  'Crédito Rural': ['credito-rural'],
+  'Operacional':   ['operacional', 'acompanhamento', 'licencas', 'encerramento'],
+  'Licenças':      ['licencas', 'operacional', 'acompanhamento', 'encerramento'],
+  'Campo':         ['campo', 'tecnico', 'operacional'],
+}
+export const PASTAS_RESTRITAS = ['Contrato', 'Financeiro', 'Crédito Rural']
+
+// Pasta para onde o envio vai (mesma regra de drivePastas.subpastaDoTipo)
+const PASTA_DO_TIPO: Record<string, string> = {
+  contrato: 'Contrato', pagamento: 'Financeiro', tarefa: 'Operacional', operacional: 'Operacional',
+  vistoria: 'Campo', campo: 'Campo', licenca: 'Licenças', credito: 'Crédito Rural',
+}
+export function pastaDoEnvio(categoria: string | null | undefined, tipo: string | null | undefined): string {
+  if (categoria === 'CONTRATO') return 'Contrato'
+  return subpastaDaCategoria(categoria) ?? PASTA_DO_TIPO[tipo || ''] ?? 'Documentos'
 }
 
-// O tipo do envio também escolhe a pasta: enviar como 'contrato' põe na pasta Contrato,
-// mesmo com outra categoria. Por isso o envio confere as duas coisas.
-const CATEGORIA_DO_TIPO: Record<string, string> = { contrato: 'CONTRATO', pagamento: 'COMPROVANTE', credito: 'CREDITO_RURAL' }
+// Pasta de um arquivo já gravado (o tipo do envio não fica guardado)
+export function pastaDoDocumento(doc: { categoria: string | null; tarefaId?: string | null; vistoriaId?: string | null }): string {
+  const daCategoria = subpastaDaCategoria(doc.categoria)
+  if (daCategoria) return daCategoria
+  if (doc.vistoriaId) return 'Campo'
+  if (doc.tarefaId || doc.categoria === 'OUTROS') return 'Operacional'
+  return 'Documentos'
+}
 
-// Grupos de módulos exigidos no envio: de cada grupo, a pessoa precisa de pelo menos um.
-// Lista vazia = nenhuma pasta restrita (vale a regra geral do projeto).
-export function modulosExigidosNoEnvio(categoria: string | null | undefined, tipo: string | null | undefined): string[][] {
-  const grupos = [MODULOS_RESTRITOS[categoria || ''], MODULOS_RESTRITOS[CATEGORIA_DO_TIPO[tipo || ''] || '']]
-  return grupos.filter((g, i): g is string[] => !!g && grupos.indexOf(g) === i)
+export function pastaLiberada(pasta: string, temModulo: (m: string) => boolean, trabalhaNoProjeto: boolean): boolean {
+  if ((MODULOS_DA_PASTA[pasta] || MODULOS_DA_PASTA['Documentos']).some(temModulo)) return true
+  return trabalhaNoProjeto && !PASTAS_RESTRITAS.includes(pasta)
 }
