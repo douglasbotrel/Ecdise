@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser } from '@/lib/auth'
 import { exigirModulo } from '@/lib/permissoes'
 
@@ -17,6 +18,8 @@ export async function POST(request: NextRequest) {
     const auth = await exigirModulo('campo')
     if (auth instanceof NextResponse) return auth
     const body = await request.json()
+    const recusa = recusarImpossiveis(body, request.url)
+    if (recusa) return recusa
     const { placa, tipo, marca, modelo, ano, cor, kmAtual, documentoUrl } = body
     if (!placa) return NextResponse.json({ error: 'Placa obrigatória' }, { status: 400 })
     const veiculo = await prisma.frota.create({
@@ -41,6 +44,8 @@ export async function PATCH(request: NextRequest) {
     const auth = await exigirModulo('campo')
     if (auth instanceof NextResponse) return auth
     const body = await request.json()
+    const recusa = recusarImpossiveis(body, request.url)
+    if (recusa) return recusa
     const { id, placa, tipo, marca, modelo, ano, cor, kmAtual, documentoUrl, ativa } = body
     if (!id) return NextResponse.json({ error: 'ID obrigatório' }, { status: 400 })
     const veiculo = await prisma.frota.update({

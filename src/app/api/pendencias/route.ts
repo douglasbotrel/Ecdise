@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { getCurrentUser } from '@/lib/auth'
+import { recusarImpossiveis } from '@/lib/valoresServer'
+import { getCurrentUser, type JWTPayload } from '@/lib/auth'
 import { responderErro } from '@/lib/erroApi'
 import { resolverProcessoDaPendencia } from '@/lib/processosServer'
 import { formatDataPura } from '@/lib/utils'
@@ -44,6 +45,8 @@ export async function POST(request: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
 
     const body = await request.json()
+    const recusa = recusarImpossiveis(body, request.url)
+    if (recusa) return recusa
     const { projetoId, processoId, numeroPedido, data, prazoResposta, acoes } = body
 
     if (!projetoId || !numeroPedido || !data || !prazoResposta) {
@@ -120,14 +123,20 @@ export async function POST(request: NextRequest) {
   }
 }
 
-// PATCH /api/pendencias — { id, processoId }: liga a pendência a outro protocolo do mesmo projeto
+// PATCH /api/pendencias
+//   { id, processoId }: liga a pendência a outro protocolo do mesmo projeto
+//   { id, numeroPedido, data, prazoResposta }: corrige um registro errado (só ADMIN)
 export async function PATCH(request: NextRequest) {
   let user: Awaited<ReturnType<typeof getCurrentUser>> = null
   try {
     user = await getCurrentUser()
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
 
-    const { id, processoId } = await request.json()
+    const body = await request.json()
+    const { id, processoId } = body
+    if (id && ['numeroPedido', 'data', 'prazoResposta'].some(c => body[c] !== undefined)) {
+      return await corrigirPendencia(body, request.url, user)
+    }
     if (!id || !processoId) return NextResponse.json({ error: 'Informe a pendência e o protocolo' }, { status: 400 })
 
     const atual = await prisma.pendencia.findUnique({ where: { id: String(id) } })
@@ -151,4 +160,31 @@ export async function PATCH(request: NextRequest) {
   } catch (error) {
     return responderErro('Erro ao mover pendência:', error, user)
   }
+}
+
+async function corrigirPendencia(body: any, url: string, user: JWTPayload) {
+  if (user.role !== 'ADMIN') {
+    return NextResponse.json({ error: 'Só o Administrador pode editar uma pendência' }, { status: 403 })
+  }
+  const recusa = recusarImpossiveis(body, url)
+  if (recusa) return recusa
+  const numeroPedido = String(body.numeroPedido ?? '').trim()
+  if (!numeroPedido || !body.data || !body.prazoResposta) {
+    return NextResponse.json({ error: 'Número do pedido, data e prazo de resposta são obrigatórios' }, { status: 400 })
+  }
+  const antes = await prisma.pendencia.findUnique({ where: { id: String(body.id) } })
+  if (!antes) return NextResponse.json({ error: 'Pendência não encontrada' }, { status: 404 })
+
+  const pendencia = await prisma.pendencia.update({
+    where: { id: antes.id },
+    data: { numeroPedido, data: new Date(body.data), prazoResposta: new Date(body.prazoResposta) },
+  })
+  const resumo = (p: typeof antes) => `pedido ${p.numeroPedido}, data ${formatDataPura(p.data)}, prazo ${formatDataPura(p.prazoResposta)}`
+  await prisma.log.create({
+    data: {
+      usuarioId: user.id, acao: 'EDITAR_PENDENCIA', entidade: 'Pendencia', entidadeId: antes.id,
+      detalhes: `De: ${resumo(antes)}. Para: ${resumo(pendencia)}`,
+    },
+  }).catch(() => {})
+  return NextResponse.json({ pendencia })
 }

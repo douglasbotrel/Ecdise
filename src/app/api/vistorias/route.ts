@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser } from '@/lib/auth'
 import { exigirModulo } from '@/lib/permissoes'
 
@@ -65,6 +66,8 @@ export async function POST(request: NextRequest) {
     const user = auth
 
     const body = await request.json()
+    const recusa = recusarImpossiveis(body, request.url)
+    if (recusa) return recusa
     const {
       projetoId, tarefaId, titulo, tipo, dataAgendada, dataSaida, dataVolta,
       local, municipio, responsavelId, equipeId, frotaId, equipe, frota, observacoes

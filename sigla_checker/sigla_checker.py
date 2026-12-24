@@ -597,7 +597,7 @@ def main():
 
     projetos = buscar_projetos()
     if not projetos:
-        log.info('Nenhum projeto para consultar. Verifique se há projetos com emAcompanhamento=true '
+        log.info('Nenhum projeto para consultar. Verifique se há projetos em acompanhamento sem licença '
                  'e credenciais SIGLA preenchidas (ou se a API do Ecdise respondeu).')
         return
 

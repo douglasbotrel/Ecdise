@@ -13,6 +13,7 @@ import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { hojeISO, formatDataPura } from '@/lib/utils'
 import { confirmar } from '@/components/ui/dialogo'
 import { enviarArquivo } from '@/lib/enviarArquivo'
+import { conferirValores } from '@/lib/conferirValores'
 
 // Carregado só no navegador — Leaflet precisa do DOM, não funciona em SSR
 const MapaLicencas = dynamic(() => import('@/components/MapaLicencas'), {
@@ -336,6 +337,9 @@ export default function LicencasPage() {
     const camposTipo = ehTipoAgua(form.tipo)
       ? { areaPermitida: null, atividadePermitida: null, vazao: form.vazao || null, tipoOutorga: form.tipoOutorga || null }
       : { areaPermitida: form.areaPermitida || null, atividadePermitida: form.atividadePermitida || null, vazao: null, tipoOutorga: null }
+
+    // Antes do arquivo e do plano de ação: "corrigir" não pode deixar a licença salva pela metade
+    if (!(await conferirValores('/api/licencas', { ...form, ...camposTipo, planoAcao: planoAcao.filter(i => !i.id && i.descricao.trim()) }))) return
 
     setSalvando(true)
     try {

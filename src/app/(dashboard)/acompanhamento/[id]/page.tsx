@@ -16,6 +16,7 @@ import SenhaRevelavel from '@/components/SenhaRevelavel'
 import { formatDate, hojeISO } from '@/lib/utils'
 import { ehDataPura } from '@/lib/indicadores'
 import { agruparPorProcesso, categoriaPendencia, textoPrazo, type CategoriaPendencia } from '@/lib/pendencias'
+import { ModalEditarPendencia } from '@/components/modals/ModalEditarPendencia'
 import { ModalLicenca } from '@/components/modals/ModalLicenca'
 import { CartaoLicencas } from '@/components/CartaoLicencas'
 import { ArquivosProjeto } from '@/components/ArquivosProjeto'
@@ -102,6 +103,8 @@ export default function AcompanhamentoDetalhe() {
   const [erroProcessos, setErroProcessos] = useState<string | null>(null)
   const [movendoId, setMovendoId] = useState<string | null>(null)
   const [souDirecao, setSouDirecao] = useState(false)
+  const [souAdmin, setSouAdmin] = useState(false)
+  const [pendenciaEditando, setPendenciaEditando] = useState<any>(null)
   const [podeLicencas, setPodeLicencas] = useState(false)
 
   const carregarProcessos = useCallback(async () => {
@@ -118,6 +121,7 @@ export default function AcompanhamentoDetalhe() {
     fetch('/api/auth/me').then(r => r.json())
       .then(d => {
         const u = d.usuario || d
+        setSouAdmin(u?.role === 'ADMIN')
         setSouDirecao(['ADMIN', 'GESTOR_GERAL'].includes(u?.role))
         setPodeLicencas(!!u && (!u.modulos || u.modulos.includes('licencas')))
       })
@@ -471,6 +475,14 @@ export default function AcompanhamentoDetalhe() {
               <div className="px-4 sm:px-6 pt-3">
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-xs text-gray-400">{concluidasAcoes} de {totalAcoes} ações concluídas</span>
+                  {souAdmin && (
+                    <button
+                      onClick={() => setPendenciaEditando(pendencia)}
+                      className="flex items-center gap-1 text-xs text-green-700 hover:text-green-800 font-medium"
+                    >
+                      <Pencil className="w-3 h-3" /> Editar pendência
+                    </button>
+                  )}
                 </div>
                 <div className="w-full bg-gray-100 rounded-full h-1.5 overflow-hidden">
                   <div
@@ -1111,6 +1123,14 @@ export default function AcompanhamentoDetalhe() {
           licenca={modalLicenca.licenca}
           onClose={() => setModalLicenca(null)}
           onSalvo={() => { setModalLicenca(null); loadProjeto() }}
+        />
+      )}
+
+      {pendenciaEditando && (
+        <ModalEditarPendencia
+          pendencia={pendenciaEditando}
+          onClose={() => setPendenciaEditando(null)}
+          onSalvo={() => { setPendenciaEditando(null); loadProjeto() }}
         />
       )}
 

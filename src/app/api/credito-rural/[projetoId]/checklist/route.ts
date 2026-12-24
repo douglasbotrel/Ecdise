@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { recusarImpossiveis } from '@/lib/valoresServer'
 import { exigirModulo } from '@/lib/permissoes'
 import { responderErro } from '@/lib/erroApi'
 import { STATUS_ITEM, TIPO_CREDITO, limparItens } from '@/lib/creditoRural'
@@ -20,6 +21,8 @@ export async function POST(request: NextRequest, { params }: Ctx) {
     if (!projeto) return NextResponse.json({ error: 'Operação de crédito não encontrada' }, { status: 404 })
 
     const b = await request.json()
+    const recusa = recusarImpossiveis(b, request.url)
+    if (recusa) return recusa
     let novos = limparItens([b])
     if (b.modeloId) {
       const modelo = await prisma.modeloChecklist.findUnique({ where: { id: String(b.modeloId) } })
@@ -49,6 +52,8 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
   if (user instanceof NextResponse) return user
   try {
     const b = await request.json()
+    const recusa = recusarImpossiveis(b, request.url)
+    if (recusa) return recusa
     const item = await prisma.itemCredito.findFirst({ where: { id: String(b.id || ''), projetoId: params.projetoId } })
     if (!item) return NextResponse.json({ error: 'Item não encontrado' }, { status: 404 })
 

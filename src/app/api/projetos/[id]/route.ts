@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser } from '@/lib/auth'
 import { podeAcessarModulo } from '@/lib/permissoes'
 import { criarTarefasPadrao } from '@/lib/operacionalServer'
@@ -175,6 +176,8 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     if (!podeEditar) return NextResponse.json({ error: 'Sem permissão para alterar este projeto' }, { status: 403 })
 
     const body = await request.json()
+    const recusa = recusarImpossiveis(body, request.url)
+    if (recusa) return recusa
     const projeto = await prisma.projeto.findUnique({ where: { id: params.id } })
     if (!projeto) return NextResponse.json({ error: 'Projeto não encontrado' }, { status: 404 })
 

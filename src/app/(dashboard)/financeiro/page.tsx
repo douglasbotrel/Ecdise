@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { formatDate, formatCurrency, hojeISO, isAtrasada } from '@/lib/utils'
 import { enviarArquivo } from '@/lib/enviarArquivo'
+import { conferirValores } from '@/lib/conferirValores'
 import { pagamentoCancelado, pagamentoEmAberto, valorRecebido } from '@/lib/indicadores'
 
 // Parcela ainda cobrável com vencimento anterior a hoje (vencer hoje não é atraso)
@@ -154,6 +155,8 @@ export default function FinanceiroPage() {
     if (!modalPag) return
     const recebido = parseFloat(formPag.valorRecebido)
     if (!(recebido > 0)) { toast.error('Informe o valor recebido'); return }
+    // Antes de enviar o comprovante, para não subir o arquivo duas vezes
+    if (!(await conferirValores('/api/pagamentos', { valorRecebido: recebido, dataPagamento: formPag.dataPagamento }))) return
     setSalvando(true)
     try {
       let comprovanteUrl: string | undefined

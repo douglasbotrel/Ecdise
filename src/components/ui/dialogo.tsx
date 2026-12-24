@@ -18,6 +18,8 @@ type Base = {
   textoConfirmar?: string
   textoCancelar?: string
   perigo?: boolean
+  soCancelar?: boolean // esconde o botão de confirmar
+  focarCancelar?: boolean // Enter não confirma sem querer
 }
 
 type OpcoesTexto = Base & {
@@ -45,7 +47,7 @@ function abrir<T>(render: (fechar: (v: T) => void) => JSX.Element): Promise<T> {
 }
 
 function Moldura({
-  titulo, mensagem, children, onCancelar, onConfirmar, textoConfirmar, textoCancelar, perigo, desabilitado,
+  titulo, mensagem, children, onCancelar, onConfirmar, textoConfirmar, textoCancelar, perigo, desabilitado, soCancelar, focarCancelar,
 }: Base & {
   children?: React.ReactNode
   onCancelar: () => void
@@ -57,7 +59,7 @@ function Moldura({
 
   useEffect(() => {
     const el = ref.current
-    const foco = el?.querySelector<HTMLElement>('input, textarea, button[data-confirmar]')
+    const foco = el?.querySelector<HTMLElement>(focarCancelar ? 'button[data-cancelar]' : 'input, textarea, button[data-confirmar]')
     foco?.focus()
     function onKey(e: KeyboardEvent) {
       if (e.key === 'Escape') { e.preventDefault(); onCancelar() }
@@ -78,20 +80,20 @@ function Moldura({
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={idTitulo} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
         <h2 id={idTitulo} className="text-lg font-semibold text-gray-900">{titulo}</h2>
         {mensagem && <p className="mt-2 whitespace-pre-line text-sm text-gray-600">{mensagem}</p>}
-        <form onSubmit={e => { e.preventDefault(); if (!desabilitado) onConfirmar() }}>
+        <form onSubmit={e => { e.preventDefault(); if (!desabilitado && !soCancelar) onConfirmar() }}>
           {children}
           <div className="mt-6 flex justify-end gap-2">
-            <button type="button" onClick={onCancelar} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
+            <button type="button" data-cancelar onClick={onCancelar} className="rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50">
               {textoCancelar || 'Cancelar'}
             </button>
-            <button
+            {!soCancelar && <button
               type="submit"
               data-confirmar
               disabled={desabilitado}
               className={`rounded-lg px-4 py-2 text-sm font-medium text-white disabled:opacity-50 ${perigo ? 'bg-red-600 hover:bg-red-700' : 'bg-green-600 hover:bg-green-700'}`}
             >
               {textoConfirmar || 'Confirmar'}
-            </button>
+            </button>}
           </div>
         </form>
       </div>

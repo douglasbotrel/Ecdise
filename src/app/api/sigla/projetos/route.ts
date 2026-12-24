@@ -15,7 +15,7 @@ function verificarToken(req: NextRequest): boolean {
 
 /**
  * GET /api/sigla/projetos
- * Retorna todos os projetos em acompanhamento que possuem credenciais SIGLA e número de protocolo.
+ * Retorna os projetos em acompanhamento ainda sem licença que possuem credenciais SIGLA e número de protocolo.
  * Usado exclusivamente pelo script Python sigla_checker.py
  */
 export async function GET(req: NextRequest) {
@@ -30,6 +30,7 @@ export async function GET(req: NextRequest) {
         protocoloCodigoOrgao: { not: null },
         credenciais: { not: null },
         excluido: false,
+        licencas: { none: {} }, // licença já obtida: não há mais o que acompanhar
       },
       select: {
         id: true,

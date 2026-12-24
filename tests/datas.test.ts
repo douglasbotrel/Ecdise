@@ -29,3 +29,8 @@ test('vencer hoje não é atraso; ontem é (O4/O7)', () => {
   assert.equal(isAtrasada(iso(ontem)), true)
   assert.equal(isAtrasada(null), false)
 })
+
+test('ano gravado errado (0027) aparece como 0027, e não como 1927', () => {
+  assert.equal(formatDate('0027-02-20T00:00:00.000Z'), '20/02/0027')
+  assert.equal(toInputDate('0027-02-20T00:00:00.000Z'), '0027-02-20')
+})

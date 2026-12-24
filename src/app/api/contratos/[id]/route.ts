@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { recusarImpossiveis } from '@/lib/valoresServer'
 import { exigirModulo } from '@/lib/permissoes'
 import { montarParcelas, numeroOuNulo, refazerEmAberto, somaParcelas, temRecebimento, valorDaParcela } from '@/lib/parcelas'
 import { hojeDataPura } from '@/lib/indicadores'
@@ -11,6 +12,8 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     const user = auth
 
     const body = await request.json()
+    const recusa = recusarImpossiveis(body, request.url)
+    if (recusa) return recusa
     const {
       statusContrato, arquivoUrl, dataAssinatura, observacoes,
       // Campos editáveis pós-assinatura (complementação de dados)

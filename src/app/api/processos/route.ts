@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser } from '@/lib/auth'
 import { responderErro } from '@/lib/erroApi'
 import { tipoProcessoValido } from '@/lib/processosTipos'
@@ -47,6 +48,8 @@ export async function POST(request: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
 
     const body = await request.json()
+    const recusa = recusarImpossiveis(body, request.url)
+    if (recusa) return recusa
     const projetoId = String(body.projetoId || '')
     const codigoOrgao = String(body.codigoOrgao || '').trim()
     const tarefaId = body.tarefaId ? String(body.tarefaId) : null

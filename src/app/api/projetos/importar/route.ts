@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser } from '@/lib/auth'
 import { gravarCredenciais } from '@/lib/credenciais'
 import { adivinharTipoProcesso } from '@/lib/processosTipos'
@@ -32,6 +33,8 @@ export async function POST(req: NextRequest) {
     if (!isAdm) return NextResponse.json({ error: 'Apenas ADM pode importar processos' }, { status: 403 })
 
     const body = await req.json()
+    const recusa = recusarImpossiveis(body, req.url)
+    if (recusa) return recusa
     const {
       clienteNome,
       clienteCpfCnpj,

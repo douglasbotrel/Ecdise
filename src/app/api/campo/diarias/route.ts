@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
@@ -33,6 +34,8 @@ export async function POST(request: NextRequest) {
     const user = await getCurrentUser()
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
     const body = await request.json()
+    const recusa = recusarImpossiveis(body, request.url)
+    if (recusa) return recusa
     const { vistoriaId, tipo, descricao, valor, comprovante } = body
     if (!vistoriaId || !valor) {
       return NextResponse.json({ error: 'Vistoria e valor são obrigatórios' }, { status: 400 })

@@ -7,16 +7,23 @@ import { ptBR } from 'date-fns/locale'
 // Prazos, vencimentos e datas de campo são gravados como meia-noite UTC
 // (ex.: 2026-11-10T00:00:00.000Z). Em São Paulo (UTC-3) isso viraria 09/11 às
 // 21h. dataPura() reinterpreta esses valores como a data do calendário local.
+// new Date(27, ...) vira 1927: um ano gravado errado como 0027 aparecia como 1927.
+function diaLocal(ano: number, mes: number, dia: number): Date {
+  const d = new Date(2000, mes, dia)
+  d.setFullYear(ano, mes, dia)
+  return d
+}
+
 export function dataPura(date: Date | string | null | undefined): Date | null {
   if (!date) return null
   if (typeof date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
     const [y, m, d] = date.split("-").map(Number)
-    return new Date(y, m - 1, d)
+    return diaLocal(y, m - 1, d)
   }
   const dt = new Date(date)
   if (isNaN(dt.getTime())) return null
   if (dt.getUTCHours() === 0 && dt.getUTCMinutes() === 0 && dt.getUTCSeconds() === 0 && dt.getUTCMilliseconds() === 0) {
-    return new Date(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate())
+    return diaLocal(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate())
   }
   return dt
 }
@@ -26,7 +33,7 @@ export function toInputDate(date: Date | string | null | undefined): string {
   const d = dataPura(date)
   if (!d) return ""
   const p = (n: number) => String(n).padStart(2, "0")
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
+  return `${String(d.getFullYear()).padStart(4, "0")}-${p(d.getMonth() + 1)}-${p(d.getDate())}`
 }
 
 // Para <input type="datetime-local">: o campo trabalha na hora local, sem fuso.

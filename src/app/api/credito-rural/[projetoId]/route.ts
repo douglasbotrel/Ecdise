@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { recusarImpossiveis } from '@/lib/valoresServer'
 import { exigirModulo } from '@/lib/permissoes'
 import { responderErro } from '@/lib/erroApi'
 import { FINALIDADES, TIPO_CREDITO, safraValida } from '@/lib/creditoRural'
@@ -49,6 +50,8 @@ export async function PUT(request: NextRequest, { params }: Ctx) {
     if (!projeto) return NextResponse.json({ error: 'Operação de crédito não encontrada' }, { status: 404 })
 
     const b = await request.json()
+    const recusa = recusarImpossiveis(b, request.url)
+    if (recusa) return recusa
     const dados = {
       banco: texto(b.banco), agencia: texto(b.agencia), linha: texto(b.linha), safra: texto(b.safra),
       finalidade: texto(b.finalidade), objeto: texto(b.objeto, 1000),

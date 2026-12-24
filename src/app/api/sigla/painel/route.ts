@@ -27,7 +27,8 @@ export async function GET() {
 
   try {
     const projetos = await prisma.projeto.findMany({
-      where: { emAcompanhamento: true, excluido: false },
+      // Mesmo recorte de /api/sigla/projetos: com licença obtida o robô não consulta mais
+      where: { emAcompanhamento: true, excluido: false, licencas: { none: {} } },
       select: {
         id: true,
         codigo: true,

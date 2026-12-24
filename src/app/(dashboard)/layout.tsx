@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { Sidebar } from '@/components/layout/Sidebar'
 import { Header } from '@/components/layout/Header'
 import { cn } from '@/lib/utils'
+import { conferirValores } from '@/lib/conferirValores'
 
 interface Usuario {
   id: string
@@ -38,9 +39,20 @@ export default function DashboardLayout({
     const original = window.fetch
     let redirecionando = false
     window.fetch = async (...args) => {
-      const res = await original(...args)
       const url = typeof args[0] === 'string' ? args[0] : (args[0] as any)?.url || ''
       const ehApi = url.startsWith('/api/') || url.startsWith(`${window.location.origin}/api/`)
+      // Data ou número fora da realidade: pergunta antes de salvar, em qualquer tela
+      const corpo = args[1]?.body
+      if (ehApi && typeof corpo === 'string' && ['POST', 'PUT', 'PATCH'].includes((args[1]?.method || '').toUpperCase())) {
+        let dados: unknown = null
+        try { dados = JSON.parse(corpo) } catch {}
+        if (!(await conferirValores(url, dados))) {
+          return new Response(JSON.stringify({ error: 'Nada foi salvo. Corrija os valores e salve de novo.' }), {
+            status: 422, headers: { 'Content-Type': 'application/json' },
+          })
+        }
+      }
+      const res = await original(...args)
       if (res.status === 401 && !redirecionando && ehApi && !url.includes('/api/auth/')) {
         redirecionando = true
         const voltar = window.location.pathname + window.location.search

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser } from '@/lib/auth'
 import { podeAcessarModulo } from '@/lib/permissoes'
 
@@ -13,6 +14,8 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
+    const recusa = recusarImpossiveis(body, request.url)
+    if (recusa) return recusa
     const { licencaId, descricao, comoSeraFeito, responsavelId, prazo, nota } = body
 
     if (!licencaId || !descricao?.trim()) {
@@ -57,6 +60,8 @@ export async function PATCH(request: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
 
     const body = await request.json()
+    const recusa = recusarImpossiveis(body, request.url)
+    if (recusa) return recusa
     const { id, concluida, descricao, comoSeraFeito, responsavelId, prazo, nota } = body
     if (!id) return NextResponse.json({ error: 'ID é obrigatório' }, { status: 400 })
 

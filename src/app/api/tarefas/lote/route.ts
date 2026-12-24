@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { hojeISO } from '@/lib/utils'
 
@@ -17,7 +18,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Sem permissão para atribuir em lote' }, { status: 403 })
     }
 
-    const { projetoId, responsavelId, prazo, definirResponsavelProjeto } = await request.json()
+    const body = await request.json()
+    const recusa = recusarImpossiveis(body, request.url)
+    if (recusa) return recusa
+    const { projetoId, responsavelId, prazo, definirResponsavelProjeto } = body
     if (!projetoId) return NextResponse.json({ error: 'Projeto é obrigatório' }, { status: 400 })
     if (!responsavelId && !prazo) {
       return NextResponse.json({ error: 'Informe responsável ou prazo' }, { status: 400 })

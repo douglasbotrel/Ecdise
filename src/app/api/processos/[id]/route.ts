@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser } from '@/lib/auth'
 import { responderErro } from '@/lib/erroApi'
 import { ROLES_DIRECAO } from '@/lib/pipeline'
@@ -17,6 +18,8 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
     if (!atual) return NextResponse.json({ error: 'Processo não encontrado' }, { status: 404 })
 
     const body = await request.json()
+    const recusa = recusarImpossiveis(body, request.url)
+    if (recusa) return recusa
     const data: any = {}
 
     if (body.codigoOrgao !== undefined) {

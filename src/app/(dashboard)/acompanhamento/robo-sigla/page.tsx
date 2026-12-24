@@ -125,7 +125,7 @@ export default function RoboSiglaPage() {
             <Bot className="w-6 h-6 text-green-600" /> Robô SIGLA
           </h1>
           <p className="text-gray-500 text-sm mt-1">
-            O que o robô leu no SIGLA (SEMA-MA). É só uma consulta de apoio: não muda as pendências registradas no Acompanhamento.
+            O que o robô leu no SIGLA (SEMA-MA) dos processos ainda sem licença. É só uma consulta de apoio: não muda as pendências registradas no Acompanhamento.
           </p>
         </div>
         <button

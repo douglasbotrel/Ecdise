@@ -6,6 +6,7 @@ import { Award, Loader2, X } from 'lucide-react'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { TIPOS_LICENCA, ehTipoAgua, infoTipo, normalizarTipoLicenca } from '@/lib/tiposLicenca'
 import { enviarArquivo } from '@/lib/enviarArquivo'
+import { conferirValores } from '@/lib/conferirValores'
 import { hojeISO, toInputDate } from '@/lib/utils'
 
 interface Props {
@@ -43,6 +44,7 @@ export function ModalLicenca({ projetoId, licenca, onClose, onSalvo }: Props) {
       toast.error('Informe o número da licença e a data de emissão')
       return
     }
+    if (!(await conferirValores('/api/licencas', { ...form, ...(agua ? { areaPermitida: null } : { vazao: null }) }))) return
     setSalvando(true)
     try {
       let documentoUrl = form.documentoUrl

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 
 export async function GET(request: NextRequest) {
@@ -56,6 +57,8 @@ export async function POST(request: NextRequest) {
     }
 
     const body = await request.json()
+    const recusa = recusarImpossiveis(body, request.url)
+    if (recusa) return recusa
     const { tipo, ...data } = body
 
     if (tipo === 'servico') {
@@ -86,6 +89,8 @@ export async function PATCH(request: NextRequest) {
     }
 
     const body = await request.json()
+    const recusa = recusarImpossiveis(body, request.url)
+    if (recusa) return recusa
     const { tipo, id, ...data } = body
 
     if (!id) return NextResponse.json({ error: 'ID obrigatório' }, { status: 400 })

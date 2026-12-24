@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { recusarImpossiveis } from '@/lib/valoresServer'
 import { exigirModulo } from '@/lib/permissoes'
 import { responderErro } from '@/lib/erroApi'
 import { FINALIDADES, safraValida } from '@/lib/creditoRural'
@@ -32,6 +33,8 @@ export async function PUT(request: NextRequest) {
   if (user instanceof NextResponse) return user
   try {
     const b = await request.json()
+    const recusa = recusarImpossiveis(b, request.url)
+    if (recusa) return recusa
     const texto = (v: unknown, max = 200) => String(v ?? '').trim().slice(0, max) || null
     const dados = {
       safra: texto(b.safra) ?? '', linha: texto(b.linha) ?? '', banco: texto(b.banco), finalidade: texto(b.finalidade),
