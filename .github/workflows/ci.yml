@@ -1,7 +1,8 @@
 name: CI
 
-# Roda em todo push e pull request: checagem de tipos, testes e auditoria
-# de dependências. Não faz deploy nem mexe em banco.
+# Roda em todo push e pull request: checagem de tipos, testes das regras, testes das
+# rotas contra um banco descartável e auditoria de dependências. Não faz deploy.
+# Não use [skip actions] no commit: desliga estes testes. Para não atualizar a demo, use [sem demo].
 
 on:
   push:
@@ -33,3 +34,45 @@ jobs:
         # Informativo enquanto o Next.js não for atualizado (ver docs/publicar-melhorias.md)
         continue-on-error: true
         run: npm audit --omit=dev --audit-level=high
+
+  rotas:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: teste
+          POSTGRES_DB: ecdise_teste
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      TZ: America/Sao_Paulo
+      # Banco criado e apagado junto com esta execução; nada aqui é segredo
+      DATABASE_URL: postgresql://postgres:teste@localhost:5432/ecdise_teste
+      JWT_SECRET: segredo-usado-somente-nos-testes-automaticos
+      CREDENCIAIS_KEY: '0000000000000000000000000000000000000000000000000000000000000000'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Criar o banco pelas migrações
+        run: npx prisma migrate deploy
+
+      - name: Compilar
+        run: npm run build
+
+      - name: Testes das rotas
+        run: |
+          npx next start -p 3100 &
+          for i in $(seq 1 30); do curl -sf http://localhost:3100/api/saude && break; sleep 1; done
+          npm run test:api
+        env:
+          TEST_BASE_URL: http://localhost:3100

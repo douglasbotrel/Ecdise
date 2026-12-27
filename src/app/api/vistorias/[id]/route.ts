@@ -4,6 +4,7 @@ import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser } from '@/lib/auth'
 import { exigirModulo } from '@/lib/permissoes'
 import { filtroDeArquivos } from '@/lib/arquivos'
+import { responderErro } from '@/lib/erroApi'
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -24,8 +25,8 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
 
     const visivel = await filtroDeArquivos(user, [vistoria.projetoId])
     return NextResponse.json({ vistoria: { ...vistoria, documentos: vistoria.documentos.filter(visivel) } })
-  } catch {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+  } catch (error) {
+    return responderErro('GET /api/vistorias/[id]', error)
   }
 }
 
@@ -103,8 +104,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
 
     return NextResponse.json({ vistoria })
   } catch (error) {
-    console.error('Erro ao atualizar vistoria:', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('PATCH /api/vistorias/[id]', error)
   }
 }
 
@@ -128,7 +128,7 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
     }
     await prisma.vistoria.delete({ where: { id: params.id } })
     return NextResponse.json({ success: true })
-  } catch {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+  } catch (error) {
+    return responderErro('DELETE /api/vistorias/[id]', error)
   }
 }

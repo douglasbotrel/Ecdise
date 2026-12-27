@@ -18,6 +18,7 @@ import { confirmar, pedirTexto } from '@/components/ui/dialogo'
 import SenhaRevelavel from '@/components/SenhaRevelavel'
 import { urlLembrada } from '@/hooks/useFiltrosNaUrl'
 import NoteEditor from './NoteEditor'
+import { AguardandoCliente } from '@/components/cobranca/AguardandoCliente'
 import TituloEditor from './TituloEditor'
 import { ModalLicenca } from '@/components/modals/ModalLicenca'
 import { CartaoLicencas } from '@/components/CartaoLicencas'
@@ -1150,6 +1151,7 @@ export default function ProjetoDetalhe() {
                             {chipArquivos(tarefa)}
                           </div>
                           <NoteEditor tarefaId={tarefa.id} currentNote={tarefa.observacao ?? null} onSaved={() => loadProjeto({ silent: true })} />
+                          {tarefa.status !== 'CONCLUIDA' && <AguardandoCliente tarefaId={tarefa.id} atual={tarefa.aguardandoCliente ?? null} onSaved={() => loadProjeto({ silent: true })} />}
                           <TituloEditor tarefaId={tarefa.id} currentTitulo={tarefa.titulo} podeEditar={souAdmin} onSaved={() => loadProjeto({ silent: true })} />
                         </div>
                         <span className={`text-xs px-2 py-0.5 rounded-full flex-shrink-0 ${STATUS_COLORS[tarefa.status] || 'bg-gray-100 text-gray-600'}`}>
@@ -1321,6 +1323,7 @@ export default function ProjetoDetalhe() {
                               {chipArquivos(tarefa)}
                             </div>
                             <NoteEditor tarefaId={tarefa.id} currentNote={tarefa.observacao ?? null} onSaved={() => loadProjeto({ silent: true })} />
+                            {tarefa.status !== 'CONCLUIDA' && <AguardandoCliente tarefaId={tarefa.id} atual={tarefa.aguardandoCliente ?? null} onSaved={() => loadProjeto({ silent: true })} />}
                             <TituloEditor tarefaId={tarefa.id} currentTitulo={tarefa.titulo} podeEditar={souAdmin} onSaved={() => loadProjeto({ silent: true })} />
                           </div>
                           {modoGestor && (
@@ -1372,6 +1375,7 @@ export default function ProjetoDetalhe() {
                                     {chipArquivos(tarefa)}
                                   </div>
                                   <NoteEditor tarefaId={tarefa.id} currentNote={tarefa.observacao ?? null} onSaved={() => loadProjeto({ silent: true })} />
+                                  {tarefa.status !== 'CONCLUIDA' && <AguardandoCliente tarefaId={tarefa.id} atual={tarefa.aguardandoCliente ?? null} onSaved={() => loadProjeto({ silent: true })} />}
                                   <TituloEditor tarefaId={tarefa.id} currentTitulo={tarefa.titulo} podeEditar={souAdmin} onSaved={() => loadProjeto({ silent: true })} />
                                 </div>
                               </div>

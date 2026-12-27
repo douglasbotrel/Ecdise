@@ -4,6 +4,8 @@ import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser } from '@/lib/auth'
 import { gravarCredenciais } from '@/lib/credenciais'
 import { adivinharTipoProcesso } from '@/lib/processosTipos'
+import { responderErro } from '@/lib/erroApi'
+import { erroWhatsapp, normalizarWhatsapp } from '@/lib/whatsapp'
 
 /**
  * POST /api/projetos/importar
@@ -14,6 +16,7 @@ import { adivinharTipoProcesso } from '@/lib/processosTipos'
  * Body: {
  *   clienteNome        string   — nome do cliente (busca ou cria)
  *   clienteCpfCnpj     string   — CPF/CNPJ do cliente
+ *   clienteWhatsapp    string   — obrigatório quando o cliente ainda não existe
  *   tipoServico        string   — ex: "Licenciamento Ambiental (LAU/LAR)"
  *   imovelNome?        string
  *   municipio?         string
@@ -62,12 +65,16 @@ export async function POST(req: NextRequest) {
     })
 
     if (!cliente) {
+      // Cliente que já existe não precisa do número aqui
+      const erroZap = erroWhatsapp(body.clienteWhatsapp)
+      if (erroZap) return NextResponse.json({ error: `Cliente novo: ${erroZap}` }, { status: 400 })
       cliente = await prisma.cliente.create({
         data: {
           nome:     clienteNome.trim(),
           cpfCnpj: clienteCpfCnpj.trim(),
           municipio: municipio?.trim() || null,
           estado:    estado?.trim() || null,
+          whatsapp:  normalizarWhatsapp(body.clienteWhatsapp),
         },
       })
     }
@@ -119,7 +126,6 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ projeto }, { status: 201 })
   } catch (err) {
-    console.error('[importar]', err)
-    return NextResponse.json({ error: 'Erro interno ao importar processo' }, { status: 500 })
+    return responderErro('POST /api/projetos/importar', err, undefined, 'Erro interno ao importar processo')
   }
 }

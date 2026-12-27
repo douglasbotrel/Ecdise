@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser, hasPermission, hashPassword } from '@/lib/auth'
+import { responderErro } from '@/lib/erroApi'
 
 function validarSenha(senha: string): string | null {
   if (senha.length < 8)     return 'A senha deve ter pelo menos 8 caracteres'
@@ -26,8 +27,8 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
     })
     if (!usuario) return NextResponse.json({ error: 'Usuário não encontrado' }, { status: 404 })
     return NextResponse.json({ usuario })
-  } catch {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+  } catch (error) {
+    return responderErro('GET /api/usuarios/[id]', error)
   }
 }
 
@@ -87,8 +88,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
 
     return NextResponse.json({ usuario })
   } catch (error) {
-    console.error('Erro ao editar usuário:', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('PATCH /api/usuarios/[id]', error)
   }
 }
 
@@ -119,7 +119,7 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
     })
 
     return NextResponse.json({ success: true })
-  } catch {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+  } catch (error) {
+    return responderErro('DELETE /api/usuarios/[id]', error)
   }
 }

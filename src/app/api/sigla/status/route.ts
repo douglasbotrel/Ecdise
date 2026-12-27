@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { responderErro } from '@/lib/erroApi'
 
 function verificarToken(req: NextRequest): boolean {
   const authHeader = req.headers.get('authorization') ?? ''
@@ -103,7 +104,6 @@ export async function POST(req: NextRequest) {
       statusNovo,
     })
   } catch (err) {
-    console.error('[SIGLA] Erro ao salvar status:', err)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('POST /api/sigla/status', err)
   }
 }

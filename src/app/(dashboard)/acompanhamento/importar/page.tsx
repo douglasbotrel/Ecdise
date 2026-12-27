@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
+import { mascararWhatsapp } from '@/lib/whatsapp'
 import { ArrowLeft, Upload, Eye, EyeOff, Loader2 } from 'lucide-react'
 
 const TIPOS_SERVICO = [
@@ -26,6 +27,7 @@ export default function ImportarProcesso() {
   const [form, setForm] = useState({
     clienteNome:          '',
     clienteCpfCnpj:       '',
+    clienteWhatsapp:      '',
     tipoServico:          '',
     imovelNome:           '',
     municipio:            '',
@@ -131,6 +133,19 @@ export default function ImportarProcesso() {
                 placeholder="000.000.000-00"
                 className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
               />
+            </div>
+            <div>
+              <label htmlFor="imp-whatsapp" className="block text-sm font-medium text-gray-700 mb-1.5">WhatsApp do cliente</label>
+              <input
+                id="imp-whatsapp"
+                type="tel"
+                inputMode="numeric"
+                value={form.clienteWhatsapp}
+                onChange={e => set('clienteWhatsapp', mascararWhatsapp(e.target.value))}
+                placeholder="(00) 90000-0000"
+                className="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-green-500"
+              />
+              <p className="mt-1 text-xs text-gray-500">Obrigatório se o cliente ainda não está cadastrado.</p>
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700 mb-1.5">Município</label>

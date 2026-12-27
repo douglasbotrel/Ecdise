@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { exigirModulo } from '@/lib/permissoes'
+import { responderErro } from '@/lib/erroApi'
 
 export async function GET() {
   try {
@@ -9,7 +10,7 @@ export async function GET() {
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
     const equipes = await prisma.equipe.findMany({ orderBy: { nome: 'asc' } })
     return NextResponse.json({ equipes })
-  } catch { return NextResponse.json({ error: 'Erro interno' }, { status: 500 }) }
+  } catch (error) { return responderErro('GET /api/campo/equipes', error) }
 }
 
 export async function POST(request: NextRequest) {
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
       data: { nome, cor: cor || '#3b82f6', membros: membros ? JSON.stringify(membros) : null }
     })
     return NextResponse.json({ equipe }, { status: 201 })
-  } catch { return NextResponse.json({ error: 'Erro interno' }, { status: 500 }) }
+  } catch (error) { return responderErro('POST /api/campo/equipes', error) }
 }
 
 export async function PATCH(request: NextRequest) {
@@ -43,7 +44,7 @@ export async function PATCH(request: NextRequest) {
       }
     })
     return NextResponse.json({ equipe })
-  } catch { return NextResponse.json({ error: 'Erro interno' }, { status: 500 }) }
+  } catch (error) { return responderErro('PATCH /api/campo/equipes', error) }
 }
 
 export async function DELETE(request: NextRequest) {
@@ -57,6 +58,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ ok: true })
   } catch (e: any) {
     if (e?.code === 'P2003') return NextResponse.json({ error: 'Já foi usado(a) em vistorias e não pode ser excluído(a)' }, { status: 409 })
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('DELETE /api/campo/equipes', e)
   }
 }

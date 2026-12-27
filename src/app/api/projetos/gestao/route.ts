@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { hojeISO } from '@/lib/utils'
+import { responderErro } from '@/lib/erroApi'
 
 const ROLES_PERMITIDOS = ['ADMIN', 'GESTOR_GERAL', 'GESTOR_OPERACIONAL']
 
@@ -100,7 +101,6 @@ export async function GET() {
       },
     })
   } catch (error) {
-    console.error('Erro na visão de gestão:', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/projetos/gestao', error)
   }
 }

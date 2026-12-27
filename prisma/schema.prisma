@@ -45,6 +45,7 @@ model Usuario {
   tarefasSemana          TarefaSemana[]
   condicionantesLicenca  CondicionanteLicenca[] @relation("CondicionanteLicencaResponsavel")
   itensCredito           ItemCredito[]
+  cobrancas              CobrancaCliente[]
 
   @@map("usuarios")
 }
@@ -64,6 +65,12 @@ model Cliente {
   estado       String?
   cep          String?
   observacoes  String?
+  // Cobrança de documentos: celular normalizado (+55DDD9XXXXXXXX), ver lib/whatsapp
+  whatsapp               String?
+  whatsappContato        String?   // quem recebe, quando não é o titular
+  whatsappConfirmado     Boolean   @default(false) // o cliente já respondeu por este número
+  whatsappAutorizadoEm   DateTime? // LGPD: autorizou contato por WhatsApp
+  whatsappAutorizadoPor  String?   // usuário que registrou a autorização
   ativo        Boolean  @default(true)
   criadoEm    DateTime @default(now())
   atualizadoEm DateTime @updatedAt
@@ -71,6 +78,8 @@ model Cliente {
   projetos  Projeto[]
   contratos Contrato[]
   licencas  Licenca[]
+  solicitacoes SolicitacaoCliente[]
+  cobrancas    CobrancaCliente[]
 
   @@map("clientes")
 }
@@ -148,6 +157,7 @@ model Projeto {
   processos      ProcessoOrgao[]
   operacaoCredito OperacaoCredito?
   itensCredito    ItemCredito[]
+  solicitacoes    SolicitacaoCliente[]
 
   @@map("projetos")
 }
@@ -196,6 +206,7 @@ model Tarefa {
   titulo        String
   descricao     String?
   observacao    String?  // Nota de tentativa: motivo pelo qual a tarefa não pôde ser concluída
+  aguardandoCliente String? // o que falta o cliente entregar (null = não depende dele)
   tipo          String   @default("TAREFA")
   status        String   @default("PENDENTE")
   responsavelId String?
@@ -273,6 +284,7 @@ model AcaoPendencia {
   pendenciaId   String
   descricao     String
   responsavelId String?
+  dependeCliente Boolean  @default(false) // entra na lista "A cobrar" do ADM
   concluida     Boolean   @default(false)
   dataConclusao DateTime?
   criadoEm      DateTime  @default(now())
@@ -643,7 +655,7 @@ model TipoServico {
   categoria            String
   valor                Float    @default(0) // Valor do serviço, usado para somar o valor total apresentado ao cliente na etapa comercial
   descricao            String?
-  documentosRequeridos String?
+  documentosRequeridos String? // JSON: [{ titulo, instrucao, categoria, validadeDias }] — extras cobrados do cliente
   tarefasPadrao        String?
   ativo                Boolean  @default(true)
   ordem                Int      @default(0)
@@ -751,6 +763,7 @@ model ItemCredito {
   titulo        String
   fase          String
   obrigatorio   Boolean   @default(true)
+  dependeCliente Boolean  @default(false) // entra na lista "A cobrar" do ADM
   ordem         Int       @default(0)
   status        String    @default("PENDENTE") // PENDENTE | RECEBIDO | VALIDADO | DISPENSADO
   validade      DateTime?
@@ -771,7 +784,7 @@ model ItemCredito {
 model ModeloChecklist {
   id           String   @id @default(cuid())
   nome         String
-  itens        String // JSON: [{ titulo, fase, obrigatorio }]
+  itens        String // JSON: [{ titulo, fase, obrigatorio, dependeCliente }]
   criadoEm     DateTime @default(now())
   atualizadoEm DateTime @updatedAt
 
@@ -795,4 +808,60 @@ model CondicaoSafra {
 
   @@index([safra])
   @@map("condicoes_safra")
+}
+
+// ============================================================
+// COBRANÇA DE DOCUMENTOS DO CLIENTE (só ADMIN)
+// ============================================================
+
+// O que falta é CALCULADO em lib/cobranca (exigido menos recebido). Aqui fica só o que não dá
+// para calcular: pedidos manuais, itens recebidos sem arquivo ou dispensados e a última cobrança.
+// status: ABERTA | PEDIDA | RECEBIDA | DISPENSADA
+model SolicitacaoCliente {
+  id             String    @id @default(cuid())
+  clienteId      String
+  projetoId      String?   // só nos pedidos manuais ligados a um projeto
+  chave          String    // identifica o item: cliente:RG | imovel:<id>:CCIR | tarefa:<id> | manual:<uuid>...
+  titulo         String
+  instrucao      String?
+  prazo          DateTime?
+  status         String    @default("ABERTA")
+  motivo         String?   // justificativa da dispensa
+  recebidoEm     DateTime?
+  ultimaCobranca DateTime?
+  vezesCobrada   Int       @default(0)
+  criadoEm       DateTime  @default(now())
+  atualizadoEm   DateTime  @updatedAt
+
+  cliente Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  projeto Projeto? @relation(fields: [projetoId], references: [id], onDelete: Cascade)
+
+  @@unique([clienteId, chave])
+  @@map("solicitacoes_cliente")
+}
+
+// Histórico: cada mensagem que o ADM confirmou ter enviado
+model CobrancaCliente {
+  id        String   @id @default(cuid())
+  clienteId String
+  usuarioId String?
+  whatsapp  String
+  texto     String
+  itens     String   // JSON: títulos cobrados
+  enviadaEm DateTime @default(now())
+
+  cliente Cliente  @relation(fields: [clienteId], references: [id], onDelete: Cascade)
+  usuario Usuario? @relation(fields: [usuarioId], references: [id], onDelete: SetNull)
+
+  @@index([clienteId])
+  @@map("cobrancas_cliente")
+}
+
+// Ajustes do sistema feitos pelo ADMIN. Hoje só a linha "cobranca" (ver lib/cobranca).
+model Configuracao {
+  chave        String   @id
+  valor        String   // JSON
+  atualizadoEm DateTime @updatedAt
+
+  @@map("configuracoes")
 }

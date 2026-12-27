@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser, hashPassword, hasPermission } from '@/lib/auth'
+import { responderErro } from '@/lib/erroApi'
 
 // Valida complexidade mínima de senha
 function validarSenha(senha: string): string | null {
@@ -41,7 +42,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ usuarios })
   } catch (error) {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/usuarios', error)
   }
 }
 
@@ -106,6 +107,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ usuario }, { status: 201 })
   } catch (error) {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('POST /api/usuarios', error)
   }
 }

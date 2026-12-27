@@ -5,6 +5,7 @@ import { prisma } from '@/lib/prisma'
 import { registrarDocumento } from '@/lib/arquivos'
 import { ErroDrive, PARTE_BYTES, enviarParte, lerAssinado } from '@/lib/drive'
 import type { EnvioAssinado } from '../iniciar/route'
+import { responderErro } from '@/lib/erroApi'
 
 export const maxDuration = 60
 
@@ -38,7 +39,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ url: doc.url, nome: doc.nome, tamanho: envio.tamanho, documentoId: doc.id }, { status: 201 })
   } catch (e) {
     if (e instanceof ErroDrive) return NextResponse.json({ error: e.message }, { status: e.status })
-    console.error('[upload parte]', e)
-    return NextResponse.json({ error: 'Erro ao enviar o arquivo' }, { status: 500 })
+    return responderErro('POST /api/upload/parte', e, undefined, 'Erro ao enviar o arquivo')
   }
 }

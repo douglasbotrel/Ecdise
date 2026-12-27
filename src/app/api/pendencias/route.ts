@@ -32,8 +32,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ pendencias })
   } catch (error) {
-    console.error('Erro ao buscar pendências:', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/pendencias', error)
   }
 }
 
@@ -82,6 +81,7 @@ export async function POST(request: NextRequest) {
           create: acoes.map((a: any) => ({
             descricao: a.descricao,
             responsavelId: a.responsavelId || null,
+            dependeCliente: a.dependeCliente === true,
           })),
         },
       },

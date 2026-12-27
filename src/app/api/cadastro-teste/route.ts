@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
+import { responderErro } from '@/lib/erroApi'
+import { erroWhatsapp } from '@/lib/whatsapp'
 
 export async function POST(req: Request) {
   try {
@@ -11,14 +13,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'Todos os campos são obrigatórios.' }, { status: 400 })
     }
 
+    const erroZap = erroWhatsapp(whatsapp)
+    if (erroZap) return NextResponse.json({ error: erroZap }, { status: 400 })
+
     const cadastro = await prisma.cadastroTeste.create({
       data: { nome, email, whatsapp, estado, qtdFuncionarios, nomeEmpresa, usaSistema },
     })
 
     return NextResponse.json({ ok: true, id: cadastro.id }, { status: 201 })
   } catch (err) {
-    console.error('[cadastro-teste POST]', err)
-    return NextResponse.json({ error: 'Erro interno ao salvar cadastro.' }, { status: 500 })
+    return responderErro('POST /api/cadastro-teste', err, undefined, 'Erro interno ao salvar cadastro.')
   }
 }
 
@@ -35,7 +39,6 @@ export async function GET() {
     })
     return NextResponse.json(cadastros)
   } catch (err) {
-    console.error('[cadastro-teste GET]', err)
-    return NextResponse.json({ error: 'Erro interno.' }, { status: 500 })
+    return responderErro('GET /api/cadastro-teste', err)
   }
 }

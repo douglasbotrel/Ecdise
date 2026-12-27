@@ -5,6 +5,7 @@ import { EXTENSOES_PERMITIDAS, extensaoPermitida, motivoSemPermissaoEnvio, taref
 import { subpastaDaCategoria } from '@/lib/categoriasArquivo'
 import { ErroDrive, PARTE_BYTES, abrirEnvio, assinar, conexaoDrive, driveConfigurado, garantirPasta } from '@/lib/drive'
 import { caminhoPastas, subpastaDoTipo } from '@/lib/drivePastas'
+import { responderErro } from '@/lib/erroApi'
 
 const MAXIMO = 100 * 1024 * 1024
 
@@ -61,7 +62,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ modo: 'drive', token: assinar(envio, '6h'), parte: PARTE_BYTES })
   } catch (e) {
     if (e instanceof ErroDrive) return NextResponse.json({ error: e.message }, { status: e.status })
-    console.error('[upload iniciar]', e)
-    return NextResponse.json({ error: 'Erro ao iniciar o envio' }, { status: 500 })
+    return responderErro('POST /api/upload/iniciar', e, undefined, 'Erro ao iniciar o envio')
   }
 }

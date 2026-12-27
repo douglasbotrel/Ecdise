@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { modulosLiberados } from '@/lib/permissoes'
+import { responderErro } from '@/lib/erroApi'
 
 export async function GET() {
   try {
@@ -34,6 +35,6 @@ export async function GET() {
     // null = sem restrição. O servidor também aplica estas regras nas APIs.
     return NextResponse.json({ usuario: { ...dados, modulos: modulosLiberados(userPayload) } })
   } catch (error) {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/auth/me', error)
   }
 }

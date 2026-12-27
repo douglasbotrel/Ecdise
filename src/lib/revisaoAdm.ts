@@ -7,6 +7,7 @@ export type ItemRevisao = {
   detalhe: string
   acao: string
   link: string
+  cobranca?: boolean // mostrado no bloco "Cobrar clientes"
 }
 
 type ProjetoRef = { id: string; codigo: string; nome: string }
@@ -26,6 +27,9 @@ export type DadosRevisao = {
   semResponsavel: ProjetoRef[]
   servicosSemPreco: string[]
   driveParado: boolean
+  // Só o ADMIN recebe os dois abaixo
+  aCobrar?: { id: string; nome: string; temWhatsapp: boolean; itens: string[] }[]
+  errosHoje?: number
 }
 
 export const DIAS_SEM_ASSINATURA = 7
@@ -97,6 +101,25 @@ export function montarRevisao(d: DadosRevisao, agora: Date): ItemRevisao[] {
       id: 'servicos-sem-preco', titulo: `${n} serviço${n > 1 ? 's' : ''} sem preço cadastrado`,
       detalhe: d.servicosSemPreco.slice(0, 3).join(', ') + (n > 3 ? ` e mais ${n - 3}` : ''),
       acao: 'Definir preços', link: '/configuracoes?aba=servicos',
+    })
+  }
+
+  if (d.errosHoje) {
+    const n = d.errosHoje
+    itens.push({
+      id: 'erros', titulo: `${n} erro${n > 1 ? 's' : ''} no sistema nas últimas 24 horas`, detalhe: 'Veja o que falhou e em qual tela',
+      acao: 'Ver erros', link: '/configuracoes?aba=erros',
+    })
+  }
+
+  for (const c of d.aCobrar ?? []) {
+    const n = c.itens.length
+    itens.push({
+      id: `cobrar-${c.id}`, cobranca: true,
+      titulo: `Falta${n > 1 ? 'm' : ''} ${n} ${n > 1 ? 'itens' : 'item'} de ${c.nome}`,
+      detalhe: c.itens.slice(0, 4).join(', ') + (n > 4 ? ` e mais ${n - 4}` : ''),
+      acao: c.temWhatsapp ? 'Cobrar' : 'Cadastrar WhatsApp',
+      link: c.temWhatsapp ? `/cobrancas?cliente=${c.id}` : `/clientes?editar=${c.id}`,
     })
   }
 

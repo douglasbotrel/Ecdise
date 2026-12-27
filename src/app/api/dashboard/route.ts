@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { TAREFAS_ENCERRADAS, hojeDataPura, somarDias, inicioMesSP, resumoPagamentos } from '@/lib/indicadores'
 import { FILTRO_PAGAMENTO_COBRAVEL, buscarPagamentosKPI, filtroTarefasAtrasadas, kpisProjetos } from '@/lib/indicadoresDb'
+import { responderErro } from '@/lib/erroApi'
 
 export async function GET(request: NextRequest) {
   try {
@@ -241,7 +242,6 @@ export async function GET(request: NextRequest) {
       evolucaoMensal: kpis.evolucaoMensal,
     })
   } catch (error) {
-    console.error('Erro no dashboard:', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/dashboard', error)
   }
 }

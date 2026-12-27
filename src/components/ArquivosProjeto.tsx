@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { FileText, Loader2, Paperclip, Trash2, Upload, X } from 'lucide-react'
 import { enviarArquivo } from '@/lib/enviarArquivo'
-import { CATEGORIAS_OPERACIONAL, infoCategoria } from '@/lib/categoriasArquivo'
+import { CATEGORIAS_DO_CLIENTE, CATEGORIAS_OPERACIONAL, infoCategoria } from '@/lib/categoriasArquivo'
 import { confirmar } from '@/components/ui/dialogo'
 import { formatDate } from '@/lib/utils'
 
@@ -54,7 +54,7 @@ export function ArquivosProjeto({ projeto, onAtualizar, tarefaId = null, onTaref
         try {
           await enviarArquivo(arquivo, tarefaLocal
             ? { projetoId: projeto.id, tipo: 'tarefa', entidadeId: tarefaLocal, categoria }
-            : { projetoId: projeto.id, tipo: 'operacional', categoria })
+            : { projetoId: projeto.id, tipo: CATEGORIAS_DO_CLIENTE.some(c => c.value === categoria) ? 'documento' : 'operacional', categoria })
           enviados++
         } catch (err: any) {
           toast.error(`"${arquivo.name}": ${err?.message || 'erro ao enviar'}`)
@@ -111,7 +111,12 @@ export function ArquivosProjeto({ projeto, onAtualizar, tarefaId = null, onTaref
           Tipo de arquivo
           <select value={categoria} onChange={e => setCategoria(e.target.value)}
             className="mt-1 w-full px-3 py-2 border border-gray-200 rounded-lg text-sm bg-white focus:outline-none focus:ring-2 focus:ring-green-500">
-            {CATEGORIAS_OPERACIONAL.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+            <optgroup label="Do processo">
+              {CATEGORIAS_OPERACIONAL.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </optgroup>
+            <optgroup label="Recebidos do cliente">
+              {CATEGORIAS_DO_CLIENTE.map(c => <option key={c.value} value={c.value}>{c.label}</option>)}
+            </optgroup>
           </select>
         </label>
         <label className="text-xs text-gray-500">

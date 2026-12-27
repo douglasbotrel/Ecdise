@@ -4,6 +4,8 @@ import React, { useState, useEffect } from 'react'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { toast } from 'sonner'
 import { ConexaoDrive } from '@/components/ConexaoDrive'
+import { ErrosSistema } from '@/components/ErrosSistema'
+import { DocumentosServico } from '@/components/cobranca/DocumentosServico'
 import { Plus, X, Loader2, Check, ChevronDown, ChevronUp, Trash2, Edit2, ToggleLeft, ToggleRight } from 'lucide-react'
 import { ROLE_LABELS, DEPARTAMENTO_LABELS, MODULOS_POR_ROLE } from '@/lib/utils'
 
@@ -87,7 +89,7 @@ function modulosParaSalvar(role: string, lista: string[]): string | null {
   return igual ? null : JSON.stringify(lista)
 }
 
-type Aba = 'usuarios' | 'hierarquia' | 'servicos' | 'custos' | 'arquivos'
+type Aba = 'usuarios' | 'hierarquia' | 'servicos' | 'custos' | 'arquivos' | 'erros'
 
 export default function ConfiguracoesPage() {
   const [aba, setAba] = useState<Aba>('usuarios')
@@ -234,7 +236,7 @@ export default function ConfiguracoesPage() {
   // Link do quadro "Para resolver"
   useEffect(() => {
     const pedida = new URLSearchParams(window.location.search).get('aba')
-    if (pedida === 'servicos' || pedida === 'arquivos') setAba(pedida)
+    if (pedida === 'servicos' || pedida === 'arquivos' || pedida === 'erros') setAba(pedida)
   }, [])
 
   async function loadDados() {
@@ -418,6 +420,7 @@ export default function ConfiguracoesPage() {
             { id: 'servicos',   label: '🌿 Tipos de Serviço' },
             { id: 'custos',     label: '💰 Tipos de Custo' },
             { id: 'arquivos',   label: '📁 Arquivos' },
+            { id: 'erros',      label: '⚠️ Erros' },
           ] as { id: Aba; label: string }[]).map(a => (
             <button key={a.id} onClick={() => setAba(a.id)}
               className={`px-4 py-2.5 text-sm font-medium border-b-2 whitespace-nowrap transition-colors ${
@@ -430,6 +433,7 @@ export default function ConfiguracoesPage() {
       </div>
 
       {aba === 'arquivos' && <ConexaoDrive />}
+      {aba === 'erros' && <ErrosSistema />}
 
       {/* ── USUÁRIOS ── */}
       {aba === 'usuarios' && (
@@ -702,7 +706,7 @@ export default function ConfiguracoesPage() {
                           : 'text-blue-600 hover:bg-blue-50'
                       }`}>
                       {servicoExpandido === s.id ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                      Tarefas Padrão
+                      Tarefas e documentos
                     </button>
                     {confirmandoExclusao === s.id ? (
                       <div className="flex items-center gap-1 bg-red-50 border border-red-200 rounded-lg px-2 py-1">
@@ -775,6 +779,7 @@ export default function ConfiguracoesPage() {
                         ))}
                       </div>
                     )}
+                    <DocumentosServico servico={s} onSalvo={loadDados} />
                   </div>
                 )}
               </div>

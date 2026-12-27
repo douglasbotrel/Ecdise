@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { comparePassword, getCurrentUser, hashPassword } from '@/lib/auth'
+import { responderErro } from '@/lib/erroApi'
 
 // Dados do próprio usuário. Perfil, departamento e módulos só o administrador altera.
 
@@ -12,8 +13,8 @@ export async function GET() {
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
     const usuario = await prisma.usuario.findUnique({ where: { id: user.id }, select: CAMPOS })
     return NextResponse.json({ usuario })
-  } catch {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+  } catch (error) {
+    return responderErro('GET /api/perfil', error)
   }
 }
 
@@ -54,7 +55,6 @@ export async function PATCH(request: NextRequest) {
     })
     return NextResponse.json({ usuario })
   } catch (error) {
-    console.error('Erro ao atualizar perfil:', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('PATCH /api/perfil', error)
   }
 }

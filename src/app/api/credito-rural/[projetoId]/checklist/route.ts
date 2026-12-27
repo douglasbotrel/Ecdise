@@ -4,6 +4,7 @@ import { recusarImpossiveis } from '@/lib/valoresServer'
 import { exigirModulo } from '@/lib/permissoes'
 import { responderErro } from '@/lib/erroApi'
 import { STATUS_ITEM, TIPO_CREDITO, limparItens } from '@/lib/creditoRural'
+import { reabrirSolicitacao } from '@/lib/cobrancaServer'
 import { lerListaJson } from '@/lib/tarefasPadrao'
 
 type Ctx = { params: { projetoId: string } }
@@ -82,9 +83,11 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
         ...(b.status !== undefined && { status: b.status }),
         ...(b.validade !== undefined && { validade: b.validade ? new Date(b.validade) : null }),
         ...(b.responsavelId !== undefined && { responsavelId: b.responsavelId || null }),
+        ...(b.dependeCliente !== undefined && { dependeCliente: b.dependeCliente === true }),
         ...(b.documentoId !== undefined && { documentoId: b.documentoId || null }),
       },
     })
+    if ((b.dependeCliente === true && !item.dependeCliente) || (b.status === 'PENDENTE' && item.status !== 'PENDENTE')) await reabrirSolicitacao(`credito:${item.id}`)
     if (b.status !== undefined && b.status !== item.status) {
       await prisma.log.create({
         data: {

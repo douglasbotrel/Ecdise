@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { exigirModulo } from '@/lib/permissoes'
+import { responderErro } from '@/lib/erroApi'
+import { erroWhatsapp, normalizarWhatsapp } from '@/lib/whatsapp'
 
 export async function GET(request: NextRequest) {
   try {
@@ -51,7 +53,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ clientes })
   } catch (error) {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/clientes', error)
   }
 }
 
@@ -62,11 +64,14 @@ export async function POST(request: NextRequest) {
     const user = auth
 
     const body = await request.json()
-    const { nome, cpfCnpj, email, telefone, endereco, municipio, estado, cep, observacoes } = body
+    const { nome, cpfCnpj, email, telefone, endereco, municipio, estado, cep, observacoes, whatsappContato } = body
 
     if (!nome || !cpfCnpj) {
       return NextResponse.json({ error: 'Nome e CPF/CNPJ são obrigatórios' }, { status: 400 })
     }
+
+    const erroZap = erroWhatsapp(body.whatsapp)
+    if (erroZap) return NextResponse.json({ error: erroZap }, { status: 400 })
 
     // Verifica se já existe
     const existing = await prisma.cliente.findUnique({ where: { cpfCnpj } })
@@ -75,7 +80,12 @@ export async function POST(request: NextRequest) {
     }
 
     const cliente = await prisma.cliente.create({
-      data: { nome, cpfCnpj, email, telefone, endereco, municipio, estado, cep, observacoes }
+      data: {
+        nome, cpfCnpj, email, telefone, endereco, municipio, estado, cep, observacoes,
+        whatsapp: normalizarWhatsapp(body.whatsapp),
+        whatsappContato: String(whatsappContato ?? '').trim() || null,
+        ...(body.whatsappAutorizado === true && { whatsappAutorizadoEm: new Date(), whatsappAutorizadoPor: user.id }),
+      },
     })
 
     await prisma.log.create({
@@ -84,6 +94,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ cliente }, { status: 201 })
   } catch (error) {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('POST /api/clientes', error)
   }
 }

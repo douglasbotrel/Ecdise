@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { exigirModulo } from '@/lib/permissoes'
 import { lerCredenciais } from '@/lib/credenciais'
+import { responderErro } from '@/lib/erroApi'
 
 /**
  * GET /api/sigla/painel
@@ -121,7 +122,6 @@ export async function GET() {
 
     return NextResponse.json({ itens, ultimaRodada })
   } catch (err) {
-    console.error('[SIGLA] Erro ao montar painel:', err)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/sigla/painel', err)
   }
 }

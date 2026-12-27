@@ -5,6 +5,7 @@ import { exigirModulo } from '@/lib/permissoes'
 import { liberarParaOperacional } from '@/lib/operacionalServer'
 import { montarParcelas, numeroOuNulo, somaParcelas, temRecebimento, valorDaParcela } from '@/lib/parcelas'
 import { hojeDataPura } from '@/lib/indicadores'
+import { responderErro } from '@/lib/erroApi'
 
 export async function GET(request: NextRequest) {
   try {
@@ -32,7 +33,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ contratos })
   } catch (error) {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/contratos', error)
   }
 }
 
@@ -197,7 +198,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ contrato, avancouPipeline }, { status: existente ? 200 : 201 })
   } catch (error) {
-    console.error('Erro ao salvar contrato:', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('POST /api/contratos', error)
   }
 }

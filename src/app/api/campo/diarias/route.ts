@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser } from '@/lib/auth'
+import { responderErro } from '@/lib/erroApi'
 
 export async function GET(request: NextRequest) {
   try {
@@ -26,7 +27,7 @@ export async function GET(request: NextRequest) {
       orderBy: { data: 'desc' },
     })
     return NextResponse.json({ diarias })
-  } catch { return NextResponse.json({ error: 'Erro interno' }, { status: 500 }) }
+  } catch (error) { return responderErro('GET /api/campo/diarias', error) }
 }
 
 export async function POST(request: NextRequest) {
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest) {
       include: { usuario: { select: { id: true, nome: true } } }
     })
     return NextResponse.json({ diaria }, { status: 201 })
-  } catch { return NextResponse.json({ error: 'Erro interno' }, { status: 500 }) }
+  } catch (error) { return responderErro('POST /api/campo/diarias', error) }
 }
 
 export async function DELETE(request: NextRequest) {
@@ -70,5 +71,5 @@ export async function DELETE(request: NextRequest) {
     }
     await prisma.diaria.delete({ where: { id } })
     return NextResponse.json({ ok: true })
-  } catch { return NextResponse.json({ error: 'Erro interno' }, { status: 500 }) }
+  } catch (error) { return responderErro('DELETE /api/campo/diarias', error) }
 }

@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser } from '@/lib/auth'
 import { exigirModulo } from '@/lib/permissoes'
+import { responderErro } from '@/lib/erroApi'
 
 export async function GET() {
   try {
@@ -10,7 +11,7 @@ export async function GET() {
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
     const frota = await prisma.frota.findMany({ orderBy: { placa: 'asc' } })
     return NextResponse.json({ frota })
-  } catch { return NextResponse.json({ error: 'Erro interno' }, { status: 500 }) }
+  } catch (error) { return responderErro('GET /api/campo/frota', error) }
 }
 
 export async function POST(request: NextRequest) {
@@ -35,7 +36,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ veiculo }, { status: 201 })
   } catch (error: any) {
     if (error.code === 'P2002') return NextResponse.json({ error: 'Placa já cadastrada' }, { status: 409 })
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('POST /api/campo/frota', error)
   }
 }
 
@@ -63,7 +64,7 @@ export async function PATCH(request: NextRequest) {
       }
     })
     return NextResponse.json({ veiculo })
-  } catch { return NextResponse.json({ error: 'Erro interno' }, { status: 500 }) }
+  } catch (error) { return responderErro('PATCH /api/campo/frota', error) }
 }
 
 export async function DELETE(request: NextRequest) {
@@ -77,6 +78,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ ok: true })
   } catch (e: any) {
     if (e?.code === 'P2003') return NextResponse.json({ error: 'Já foi usado(a) em vistorias e não pode ser excluído(a)' }, { status: 409 })
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('DELETE /api/campo/frota', e)
   }
 }

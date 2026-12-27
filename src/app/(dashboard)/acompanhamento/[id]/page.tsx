@@ -45,7 +45,7 @@ export default function AcompanhamentoDetalhe() {
   // Toggle de ação individual (mostra spinner na linha)
   const [togglingId, setTogglingId] = useState<string | null>(null)
   const [acaoEditando, setAcaoEditando] = useState<string | null>(null)
-  const [formAcaoEdicao, setFormAcaoEdicao] = useState({ descricao: '', responsavelId: '' })
+  const [formAcaoEdicao, setFormAcaoEdicao] = useState({ descricao: '', responsavelId: '', dependeCliente: false })
   const [salvandoAcao, setSalvandoAcao] = useState(false)
 
   // Credenciais de acesso ao SIGLA (CPF + senha do cliente)
@@ -60,7 +60,7 @@ export default function AcompanhamentoDetalhe() {
   const [modalPendencia, setModalPendencia]   = useState(false)
   const [pendenciaForm, setPendenciaForm]     = useState({
     processoId: '', numeroPedido: '', data: '', prazoResposta: '',
-    acoes: [{ descricao: '', responsavelId: '' }] as { descricao: string; responsavelId: string }[],
+    acoes: [{ descricao: '', responsavelId: '', dependeCliente: false }] as { descricao: string; responsavelId: string; dependeCliente: boolean }[],
   })
   const [salvandoPendencia, setSalvandoPendencia] = useState(false)
 
@@ -309,7 +309,7 @@ export default function AcompanhamentoDetalhe() {
 
   // ── Editar descrição e/ou responsável de uma ação ──────────────
   function abrirEdicaoAcao(acao: any) {
-    setFormAcaoEdicao({ descricao: acao.descricao, responsavelId: acao.responsavelId || '' })
+    setFormAcaoEdicao({ descricao: acao.descricao, responsavelId: acao.responsavelId || '', dependeCliente: !!acao.dependeCliente })
     setAcaoEditando(acao.id)
   }
 
@@ -332,6 +332,7 @@ export default function AcompanhamentoDetalhe() {
           id: acaoId,
           descricao: formAcaoEdicao.descricao.trim(),
           responsavelId: formAcaoEdicao.responsavelId || null,
+          dependeCliente: formAcaoEdicao.dependeCliente,
         }),
       })
       if (!res.ok) {
@@ -351,12 +352,12 @@ export default function AcompanhamentoDetalhe() {
 
   // ── Form Nova Pendência: ações dinâmicas ───────────────────────
   function adicionarAcaoForm() {
-    setPendenciaForm(p => ({ ...p, acoes: [...p.acoes, { descricao: '', responsavelId: '' }] }))
+    setPendenciaForm(p => ({ ...p, acoes: [...p.acoes, { descricao: '', responsavelId: '', dependeCliente: false }] }))
   }
   function removerAcaoForm(idx: number) {
     setPendenciaForm(p => ({ ...p, acoes: p.acoes.filter((_, i) => i !== idx) }))
   }
-  function atualizarAcaoForm(idx: number, campo: 'descricao' | 'responsavelId', valor: string) {
+  function atualizarAcaoForm(idx: number, campo: 'descricao' | 'responsavelId' | 'dependeCliente', valor: string | boolean) {
     setPendenciaForm(p => ({
       ...p,
       acoes: p.acoes.map((a, i) => i === idx ? { ...a, [campo]: valor } : a),
@@ -398,7 +399,7 @@ export default function AcompanhamentoDetalhe() {
       }
       toast.success('Pendência criada!')
       setModalPendencia(false)
-      setPendenciaForm({ processoId: '', numeroPedido: '', data: '', prazoResposta: '', acoes: [{ descricao: '', responsavelId: '' }] })
+      setPendenciaForm({ processoId: '', numeroPedido: '', data: '', prazoResposta: '', acoes: [{ descricao: '', responsavelId: '', dependeCliente: false }] })
       loadProjeto()
     } catch {
       toast.error('Erro ao criar pendência')
@@ -529,6 +530,10 @@ export default function AcompanhamentoDetalhe() {
                         <option value="">Sem responsável definido</option>
                         {usuarios.map(u => <option key={u.id} value={u.id}>{labelUsuario(u)}</option>)}
                       </select>
+                      <label className="flex items-center gap-2 text-xs text-gray-600">
+                        <input type="checkbox" checked={formAcaoEdicao.dependeCliente} onChange={e => setFormAcaoEdicao(f => ({ ...f, dependeCliente: e.target.checked }))} className="h-4 w-4 accent-green-600" />
+                        Depende do cliente (o ADM recebe o aviso para cobrar)
+                      </label>
                       <div className="flex justify-end gap-2">
                         <button
                           onClick={() => setAcaoEditando(null)}
@@ -567,6 +572,7 @@ export default function AcompanhamentoDetalhe() {
                         {acao.responsavel && (
                           <span className="text-xs text-gray-400">{acao.responsavel.nome}</span>
                         )}
+                        {acao.dependeCliente && !acao.concluida && <span className="text-xs font-medium text-blue-700"> Depende do cliente</span>}
                       </div>
                       {!isConcluida && (
                         <button
@@ -1077,6 +1083,10 @@ export default function AcompanhamentoDetalhe() {
                             <option value="">Responsável...</option>
                             {usuarios.map(u => <option key={u.id} value={u.id}>{labelUsuario(u)}</option>)}
                           </select>
+                          <label className="flex items-center gap-2 text-xs text-gray-600">
+                            <input type="checkbox" checked={acao.dependeCliente} onChange={e => atualizarAcaoForm(idx, 'dependeCliente', e.target.checked)} className="h-4 w-4 accent-green-600" />
+                            Depende do cliente (o ADM recebe o aviso para cobrar)
+                          </label>
                         </div>
                         {pendenciaForm.acoes.length > 1 && (
                           <button

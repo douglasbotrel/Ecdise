@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { ErroDrive, concluirConexao, conexaoDrive, driveConfigurado, situacaoDrive, urlAutorizacao } from '@/lib/drive'
+import { responderErro } from '@/lib/erroApi'
 
 export const dynamic = 'force-dynamic'
 
@@ -52,7 +53,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ conta })
   } catch (e) {
     if (e instanceof ErroDrive) return NextResponse.json({ error: e.message }, { status: e.status })
-    console.error('[drive POST]', e)
-    return NextResponse.json({ error: 'Erro ao conectar o Google Drive' }, { status: 500 })
+    return responderErro('POST /api/drive', e, undefined, 'Erro ao conectar o Google Drive')
   }
 }

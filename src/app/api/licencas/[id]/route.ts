@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { recusarImpossiveis } from '@/lib/valoresServer'
 import { exigirModulo } from '@/lib/permissoes'
 import { normalizarTipoLicenca } from '@/lib/tiposLicenca'
+import { responderErro } from '@/lib/erroApi'
 
 export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -22,7 +23,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
 
     return NextResponse.json({ licenca })
   } catch (error) {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/licencas/[id]', error)
   }
 }
 
@@ -60,7 +61,6 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
 
     return NextResponse.json({ licenca })
   } catch (error) {
-    console.error('[licencas PATCH]', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('PATCH /api/licencas/[id]', error)
   }
 }

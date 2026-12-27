@@ -7,6 +7,7 @@ import { criarTarefasPadrao } from '@/lib/operacionalServer'
 import { podeAvancar, PROXIMA_ETAPA, ROLES_DIRECAO, ROLES_GESTAO_OPERACIONAL } from '@/lib/pipeline'
 import { credenciaisPublicas, mesclarCredenciais } from '@/lib/credenciais'
 import { filtroDeArquivos } from '@/lib/arquivos'
+import { responderErro } from '@/lib/erroApi'
 
 const MODULOS_DE_PROJETO = ['comercial', 'clientes', 'contratos', 'financeiro', 'operacional', 'acompanhamento', 'encerramento']
 
@@ -161,7 +162,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
       },
     })
   } catch (error) {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/projetos/[id]', error)
   }
 }
 
@@ -456,8 +457,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
       projeto: { ...projetoAtualizado, credenciais: credenciaisPublicas(projetoAtualizado.credenciais) },
     })
   } catch (error) {
-    console.error('Erro ao atualizar projeto:', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('PATCH /api/projetos/[id]', error)
   }
 }
 
@@ -504,7 +504,6 @@ export async function DELETE(request: NextRequest, { params }: { params: { id: s
 
     return NextResponse.json({ success: true })
   } catch (error) {
-    console.error('[projetos DELETE]', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('DELETE /api/projetos/[id]', error)
   }
 }

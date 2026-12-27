@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { hojeISO } from '@/lib/utils'
+import { responderErro } from '@/lib/erroApi'
 
 // POST /api/tarefas/lote
 // Aplica responsável e/ou prazo a várias tarefas de um projeto numa única
@@ -75,7 +76,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ atualizadas })
   } catch (error) {
-    console.error('[tarefas/lote POST]', error)
-    return NextResponse.json({ error: 'Nenhuma atividade foi alterada: erro ao salvar o lote.' }, { status: 500 })
+    return responderErro('POST /api/tarefas/lote', error, undefined, 'Nenhuma atividade foi alterada: erro ao salvar o lote.')
   }
 }

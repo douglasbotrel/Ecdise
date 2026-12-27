@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
+import { reabrirSolicitacao } from '@/lib/cobrancaServer'
+import { responderErro } from '@/lib/erroApi'
 
 // PATCH /api/acoes — marca/desmarca uma ação como concluída
 // Quando todas as ações de uma pendência ficam concluídas, a pendência é
@@ -12,7 +14,7 @@ export async function PATCH(request: NextRequest) {
     if (!user) return NextResponse.json({ error: 'Não autenticado' }, { status: 401 })
 
     const body = await request.json()
-    const { id, concluida, descricao, responsavelId } = body
+    const { id, concluida, descricao, responsavelId, dependeCliente } = body
     if (!id) return NextResponse.json({ error: 'ID da ação é obrigatório' }, { status: 400 })
 
     const acaoAtual = await prisma.acaoPendencia.findUnique({
@@ -30,15 +32,17 @@ export async function PATCH(request: NextRequest) {
 
     // Edição de texto/responsável (não mexe em conclusão) — usada pela tela
     // de Acompanhamento para corrigir a descrição ou trocar quem cuida da ação.
-    if (descricao !== undefined || responsavelId !== undefined) {
+    if (descricao !== undefined || responsavelId !== undefined || dependeCliente !== undefined) {
       const acaoEditada = await prisma.acaoPendencia.update({
         where: { id },
         data: {
           ...(descricao !== undefined && { descricao: String(descricao).trim() }),
           ...(responsavelId !== undefined && { responsavelId: responsavelId || null }),
+          ...(dependeCliente !== undefined && { dependeCliente: dependeCliente === true }),
         },
         include: { responsavel: { select: { id: true, nome: true } } },
       })
+      if (acaoEditada.dependeCliente && (!acaoAtual.dependeCliente || acaoEditada.descricao !== acaoAtual.descricao)) await reabrirSolicitacao(`acao:${id}`)
       return NextResponse.json({ acao: acaoEditada, pendencia: null })
     }
 
@@ -89,7 +93,6 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ acao, pendencia: pendenciaAtualizada })
   } catch (error) {
-    console.error('Erro ao atualizar ação:', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('PATCH /api/acoes', error)
   }
 }

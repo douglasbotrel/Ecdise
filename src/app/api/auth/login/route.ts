@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { comparePassword, signToken } from '@/lib/auth'
+import { responderErro } from '@/lib/erroApi'
 
 // ── Rate Limiting em memória ─────────────────────────────────────
 // Limita tentativas de login por IP: 10 tentativas em 15 minutos.
@@ -142,7 +143,6 @@ export async function POST(request: NextRequest) {
 
     return response
   } catch (error) {
-    console.error('Erro no login:', error)
-    return NextResponse.json({ error: 'Erro interno do servidor' }, { status: 500 })
+    return responderErro('POST /api/auth/login', error, undefined, 'Erro interno do servidor')
   }
 }

@@ -3,6 +3,7 @@ import { getCurrentUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { podeVerArquivo } from '@/lib/arquivos'
 import { ErroDrive, baixar } from '@/lib/drive'
+import { responderErro } from '@/lib/erroApi'
 
 export const maxDuration = 60
 
@@ -33,7 +34,6 @@ export async function GET(_req: NextRequest, { params }: { params: { id: string 
     })
   } catch (e) {
     if (e instanceof ErroDrive) return NextResponse.json({ error: e.message }, { status: e.status })
-    console.error('[arquivos GET]', e)
-    return NextResponse.json({ error: 'Erro ao abrir o arquivo' }, { status: 500 })
+    return responderErro('GET /api/arquivos/[id]', e, undefined, 'Erro ao abrir o arquivo')
   }
 }

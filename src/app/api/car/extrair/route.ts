@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
+import { responderErro } from '@/lib/erroApi'
 
 /**
  * POST /api/car/extrair
@@ -114,7 +115,6 @@ Se algum campo não for encontrado no documento, use uma string vazia "" (ou 0 p
 
     return NextResponse.json({ dados: resultado, arquivo: fileName || null })
   } catch (err) {
-    console.error('[CAR extrair] Erro:', err)
-    return NextResponse.json({ error: 'Erro interno ao processar o documento' }, { status: 500 })
+    return responderErro('POST /api/car/extrair', err, undefined, 'Erro interno ao processar o documento')
   }
 }

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
+import { responderErro } from '@/lib/erroApi'
 
 const PODE_VER_KPI = ['ADMIN', 'GESTOR_GERAL', 'GESTOR_OPERACIONAL', 'GESTOR_ADMINISTRATIVO', 'SUPERVISOR']
 
@@ -76,7 +77,6 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ semanas, desde: inicio, usuarios })
   } catch (err) {
-    console.error('[tarefas-semana/kpi GET]', err)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/tarefas-semana/kpi', err)
   }
 }

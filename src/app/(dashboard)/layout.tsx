@@ -60,7 +60,24 @@ export default function DashboardLayout({
       }
       return res
     }
-    return () => { window.fetch = original }
+    // Erro de tela que ninguém tratou: vai para a lista de erros do ADM (poucos por visita)
+    let avisos = 0
+    const relatar = (e: any) => {
+      if (++avisos > 3) return
+      original('/api/erros', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mensagem: e?.message || String(e), pilha: e?.stack, tela: window.location.pathname }),
+      }).catch(() => {})
+    }
+    const aoErrar = (ev: ErrorEvent) => { if (ev.error) relatar(ev.error) }
+    const aoRejeitar = (ev: PromiseRejectionEvent) => { if (ev.reason instanceof Error && ev.reason.name !== 'AbortError') relatar(ev.reason) }
+    window.addEventListener('error', aoErrar)
+    window.addEventListener('unhandledrejection', aoRejeitar)
+    return () => {
+      window.fetch = original
+      window.removeEventListener('error', aoErrar)
+      window.removeEventListener('unhandledrejection', aoRejeitar)
+    }
   }, [])
 
   useEffect(() => {
@@ -107,7 +124,7 @@ export default function DashboardLayout({
 
   const modulosPermitidos = usuario.modulos ?? null
   const moduloAtual = (pathname || '').split('/')[1] || 'dashboard'
-  const semAcesso = modulosPermitidos !== null &&
+  const semAcesso = moduloAtual === 'cobrancas' ? usuario.role !== 'ADMIN' : modulosPermitidos !== null &&
     !ROTAS_LIVRES.includes(moduloAtual) &&
     !modulosPermitidos.includes(moduloAtual)
 
@@ -119,6 +136,7 @@ export default function DashboardLayout({
         mobileOpen={mobileOpen}
         onMobileClose={() => setMobileOpen(false)}
         modulosPermitidos={modulosPermitidos}
+        role={usuario.role}
       />
 
       {/* Main content */}

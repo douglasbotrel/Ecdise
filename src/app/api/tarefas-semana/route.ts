@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
+import { responderErro } from '@/lib/erroApi'
 
 // Quem pode ver/planejar a semana de OUTRO usuário (além da própria)
 const PODE_VER_OUTROS = ['ADMIN', 'GESTOR_GERAL', 'GESTOR_OPERACIONAL', 'GESTOR_ADMINISTRATIVO', 'SUPERVISOR']
@@ -193,8 +194,7 @@ export async function GET(request: NextRequest) {
       }),
     })
   } catch (err) {
-    console.error('[tarefas-semana GET]', err)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/tarefas-semana', err)
   }
 }
 
@@ -272,8 +272,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ item })
   } catch (err) {
-    console.error('[tarefas-semana POST]', err)
-    return NextResponse.json({ error: 'Erro ao adicionar à semana' }, { status: 500 })
+    return responderErro('POST /api/tarefas-semana', err, undefined, 'Erro ao adicionar à semana')
   }
 }
 
@@ -300,8 +299,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ item: atualizado })
   } catch (err) {
-    console.error('[tarefas-semana PATCH]', err)
-    return NextResponse.json({ error: 'Erro ao atualizar' }, { status: 500 })
+    return responderErro('PATCH /api/tarefas-semana', err, undefined, 'Erro ao atualizar')
   }
 }
 
@@ -324,7 +322,6 @@ export async function DELETE(request: NextRequest) {
     await prisma.tarefaSemana.delete({ where: { id } })
     return NextResponse.json({ ok: true })
   } catch (err) {
-    console.error('[tarefas-semana DELETE]', err)
-    return NextResponse.json({ error: 'Erro ao remover' }, { status: 500 })
+    return responderErro('DELETE /api/tarefas-semana', err, undefined, 'Erro ao remover')
   }
 }

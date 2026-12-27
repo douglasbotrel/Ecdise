@@ -4,6 +4,7 @@ import { EXTENSOES_PERMITIDAS, extensaoPermitida, motivoSemPermissaoEnvio, regis
 import { prisma } from '@/lib/prisma'
 import path from 'path'
 import { writeFile, mkdir } from 'fs/promises'
+import { responderErro } from '@/lib/erroApi'
 
 // POST /api/upload — envio simples, para uso local sem Google Drive.
 // Com o Drive conectado as telas usam /api/upload/iniciar e /api/upload/parte.
@@ -85,7 +86,6 @@ export async function POST(request: NextRequest) {
     }, { status: 201 })
 
   } catch (error: any) {
-    console.error('Erro no upload:', error?.message)
-    return NextResponse.json({ error: 'Erro ao fazer upload do arquivo' }, { status: 500 })
+    return responderErro('POST /api/upload', error, undefined, 'Erro ao fazer upload do arquivo')
   }
 }

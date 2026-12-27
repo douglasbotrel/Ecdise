@@ -6,6 +6,7 @@ import {
   servicosContratados as agruparServicos, inicioExecucao, resumoTempo, ehDataPura, chaveDia,
 } from '@/lib/indicadores'
 import { buscarPagamentosKPI, kpisProjetos } from '@/lib/indicadoresDb'
+import { responderErro } from '@/lib/erroApi'
 
 // O BI é autossuficiente: não depende de /api/dashboard, que devolve uma visão
 // diferente para cada perfil (um usuário do departamento BI via tudo zerado).
@@ -144,7 +145,6 @@ export async function GET(request: NextRequest) {
       tempos: { operacional: tempoOperacional, licenca: tempoLicenca, pendencia: tempoPendencia },
     })
   } catch (error) {
-    console.error('Erro na API BI:', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/bi', error)
   }
 }

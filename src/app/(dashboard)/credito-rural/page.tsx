@@ -160,6 +160,7 @@ function Modelos() {
             <input aria-label={`Item ${n + 1}`} value={i.titulo} placeholder="Documento ou conferência" className="input-field" onChange={e => mudarItem(n, { titulo: e.target.value })} />
             <input aria-label={`Fase do item ${n + 1}`} value={i.fase} list="fases-credito" placeholder="Fase" className="input-field" onChange={e => mudarItem(n, { fase: e.target.value })} />
             <label className="flex items-center gap-2 text-sm text-gray-600"><input type="checkbox" checked={i.obrigatorio} onChange={e => mudarItem(n, { obrigatorio: e.target.checked })} /> Obrigatório</label>
+            <label className="flex items-center gap-2 text-sm text-gray-600"><input type="checkbox" checked={!!i.dependeCliente} onChange={e => mudarItem(n, { dependeCliente: e.target.checked })} /> Do cliente</label>
             <button type="button" aria-label={`Remover item ${n + 1}`} className="p-2 text-gray-400 hover:text-red-600 justify-self-start"
               onClick={() => setEditando({ ...editando, itens: editando.itens.filter((_, k) => k !== n) })}><X className="w-4 h-4" /></button>
           </div>

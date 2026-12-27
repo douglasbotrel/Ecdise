@@ -5,6 +5,7 @@ import { exigirModulo } from '@/lib/permissoes'
 import { hojeDataPura, resumoPagamentos } from '@/lib/indicadores'
 import { liberarParaOperacional } from '@/lib/operacionalServer'
 import { FILTRO_PAGAMENTO_COBRAVEL } from '@/lib/indicadoresDb'
+import { responderErro } from '@/lib/erroApi'
 
 export async function GET(request: NextRequest) {
   try {
@@ -62,8 +63,8 @@ export async function GET(request: NextRequest) {
     }
 
     return NextResponse.json({ pagamentos, totais })
-  } catch {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+  } catch (error) {
+    return responderErro('GET /api/pagamentos', error)
   }
 }
 
@@ -177,7 +178,6 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ pagamento, avancouPipeline: false })
   } catch (error) {
-    console.error(error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('PATCH /api/pagamentos', error)
   }
 }

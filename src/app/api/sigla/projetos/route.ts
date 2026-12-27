@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import crypto from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { lerCredenciais } from '@/lib/credenciais'
+import { responderErro } from '@/lib/erroApi'
 
 // Autenticação por token fixo — definir SIGLA_BOT_TOKEN nas env vars do Vercel
 function verificarToken(req: NextRequest): boolean {
@@ -70,7 +71,6 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({ projetos: resultado, total: resultado.length })
   } catch (err) {
-    console.error('[SIGLA] Erro ao buscar projetos:', err)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/sigla/projetos', err)
   }
 }

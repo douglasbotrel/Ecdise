@@ -26,15 +26,16 @@ export const STATUS_ITEM: Record<string, string> = {
   DISPENSADO: 'Dispensado',
 }
 
-export type ItemModelo = { titulo: string; fase: string; obrigatorio: boolean }
+// dependeCliente: o documento vem do cliente e entra na cobrança do ADM (o resto é trabalho da equipe)
+export type ItemModelo = { titulo: string; fase: string; obrigatorio: boolean; dependeCliente?: boolean }
 
 // Documentação geral do plano (MDA / MCR). Não é a lista de nenhum banco.
 export const MODELO_INICIAL: { nome: string; itens: ItemModelo[] } = {
   nome: 'Pronaf — documentação geral (conferir com o banco)',
   itens: [
-    { titulo: 'CAF válido', fase: 'Elegibilidade', obrigatorio: true },
-    { titulo: 'Documentos pessoais do produtor', fase: 'Documentação', obrigatorio: true },
-    { titulo: 'Documento de posse ou propriedade do imóvel', fase: 'Documentação', obrigatorio: true },
+    { titulo: 'CAF válido', fase: 'Elegibilidade', obrigatorio: true, dependeCliente: true },
+    { titulo: 'Documentos pessoais do produtor', fase: 'Documentação', obrigatorio: true, dependeCliente: true },
+    { titulo: 'Documento de posse ou propriedade do imóvel', fase: 'Documentação', obrigatorio: true, dependeCliente: true },
     { titulo: 'CAR regular (não cancelado nem suspenso)', fase: 'Conformidade ambiental', obrigatorio: true },
     { titulo: 'Consulta de embargo ambiental', fase: 'Conformidade ambiental', obrigatorio: true },
     { titulo: 'Licença ambiental, se aplicável', fase: 'Conformidade ambiental', obrigatorio: false },
@@ -109,7 +110,7 @@ export function limparItens(bruto: unknown): ItemModelo[] {
     const chave = titulo.toLowerCase()
     if (!titulo || vistos.has(chave)) continue
     vistos.add(chave)
-    itens.push({ titulo, fase: String(i?.fase ?? '').trim().slice(0, 80) || 'Documentação', obrigatorio: i?.obrigatorio !== false })
+    itens.push({ titulo, fase: String(i?.fase ?? '').trim().slice(0, 80) || 'Documentação', obrigatorio: i?.obrigatorio !== false, ...(i?.dependeCliente === true && { dependeCliente: true }) })
   }
   return itens
 }

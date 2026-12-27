@@ -174,7 +174,7 @@ function Checklist({ projeto, modelos, usuarios, souAdmin, recarregar }: {
   projeto: any; modelos: any[]; usuarios: any[]; souAdmin: boolean; recarregar: () => Promise<void>
 }) {
   const [ocupado, setOcupado] = useState<string | null>(null)
-  const [novo, setNovo] = useState({ titulo: '', fase: '', obrigatorio: true })
+  const [novo, setNovo] = useState({ titulo: '', fase: '', obrigatorio: true, dependeCliente: false })
   const hoje = hojeISO()
   const itens: any[] = projeto.itensCredito
   const r = resumoChecklist(itens, hoje)
@@ -222,7 +222,7 @@ function Checklist({ projeto, modelos, usuarios, souAdmin, recarregar }: {
 
   async function adicionar(e: React.FormEvent) {
     e.preventDefault()
-    if (await chamar('novo', 'POST', novo)) setNovo({ titulo: '', fase: novo.fase, obrigatorio: true })
+    if (await chamar('novo', 'POST', novo)) setNovo({ titulo: '', fase: novo.fase, obrigatorio: true, dependeCliente: false })
   }
 
   return (
@@ -257,6 +257,9 @@ function Checklist({ projeto, modelos, usuarios, souAdmin, recarregar }: {
                       <p className="text-sm font-medium text-gray-900">{i.titulo}{!i.obrigatorio && <span className="text-xs text-gray-400 font-normal"> · opcional</span>}</p>
                       {i.observacao && <p className="text-xs text-gray-500 mt-0.5">{i.status === 'DISPENSADO' ? 'Dispensado: ' : ''}{i.observacao}</p>}
                       {vencido && <p className="text-xs text-red-600 mt-0.5 font-medium">Vencido: peça um novo documento e atualize a validade</p>}
+                      <label className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500" title="O ADM recebe o aviso para cobrar enquanto o item estiver pendente">
+                        <input type="checkbox" checked={i.dependeCliente} disabled={!!ocupado} onChange={e => chamar(i.id, 'PATCH', { id: i.id, dependeCliente: e.target.checked })} /> Depende do cliente
+                      </label>
                       {itemVencendo(i, hoje) && <p className="text-xs text-amber-700 mt-0.5">Vence em até 30 dias</p>}
                     </div>
                     {(souAdmin || !i.obrigatorio) && (
@@ -296,11 +299,12 @@ function Checklist({ projeto, modelos, usuarios, souAdmin, recarregar }: {
         </div>
       ))}
 
-      <form onSubmit={adicionar} className="grid gap-2 sm:grid-cols-[2fr_1.3fr_auto_auto] sm:items-center">
+      <form onSubmit={adicionar} className="grid gap-2 sm:grid-cols-[2fr_1.3fr_auto_auto_auto] sm:items-center">
         <datalist id="cr-fases">{FASES.map(f => <option key={f} value={f} />)}</datalist>
         <input aria-label="Novo item" value={novo.titulo} onChange={e => setNovo({ ...novo, titulo: e.target.value })} placeholder="Outro documento ou conferência" className="input-field" />
         <input aria-label="Fase do novo item" value={novo.fase} list="cr-fases" onChange={e => setNovo({ ...novo, fase: e.target.value })} placeholder="Fase (opcional)" className="input-field" />
         <label className="flex items-center gap-2 text-sm text-gray-600"><input type="checkbox" checked={novo.obrigatorio} onChange={e => setNovo({ ...novo, obrigatorio: e.target.checked })} /> Obrigatório</label>
+        <label className="flex items-center gap-2 text-sm text-gray-600"><input type="checkbox" checked={novo.dependeCliente} onChange={e => setNovo({ ...novo, dependeCliente: e.target.checked })} /> Do cliente</label>
         <button disabled={!!ocupado || !novo.titulo.trim()} className="inline-flex items-center justify-center gap-1.5 px-4 py-2 border border-gray-200 hover:bg-gray-50 disabled:opacity-50 rounded-xl text-sm font-medium text-gray-700"><Plus className="w-4 h-4" /> Adicionar</button>
       </form>
     </section>

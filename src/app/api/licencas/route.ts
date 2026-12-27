@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { recusarImpossiveis } from '@/lib/valoresServer'
 import { exigirModulo } from '@/lib/permissoes'
 import { normalizarTipoLicenca, ehTipoAgua } from '@/lib/tiposLicenca'
+import { responderErro } from '@/lib/erroApi'
 
 // GET /api/licencas — lista todas as licenças (vinculadas a projeto ou cadastradas soltas)
 export async function GET(request: NextRequest) {
@@ -42,8 +43,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ licencas })
   } catch (error) {
-    console.error('[licencas GET]', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/licencas', error)
   }
 }
 
@@ -162,7 +162,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ licenca: licencaCompleta }, { status: 201 })
   } catch (error) {
-    console.error('Erro ao registrar licença:', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('POST /api/licencas', error)
   }
 }

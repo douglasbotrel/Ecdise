@@ -8,6 +8,7 @@ import { toInputDate } from '@/lib/utils'
 import { valorDaParcela } from '@/lib/parcelas'
 import { CATEGORIA_CREDITO, TIPO_CREDITO } from '@/lib/creditoRural'
 import { enviarArquivo } from '@/lib/enviarArquivo'
+import { erroWhatsapp, mascararWhatsapp } from '@/lib/whatsapp'
 import { pedirTexto } from '@/components/ui/dialogo'
 
 const UFS = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO']
@@ -162,14 +163,16 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
   const [arquivos, setArquivos] = useState<{ nome: string; url: string; uploading?: boolean; arquivo?: File }[]>([])
   const fileInputRef = useRef<HTMLInputElement>(null)
 
-  const [erros, setErros] = useState<{ cpfCnpj?: string; telefone?: string }>({})
+  const [erros, setErros] = useState<{ cpfCnpj?: string; telefone?: string; whatsapp?: string }>({})
 
   function validarCamposCliente(): boolean {
-    const novosErros: { cpfCnpj?: string; telefone?: string } = {}
+    const novosErros: { cpfCnpj?: string; telefone?: string; whatsapp?: string } = {}
     const erroCpf = validarCpfCnpj(form.clienteCpfCnpj)
     if (erroCpf) novosErros.cpfCnpj = erroCpf
     const erroTel = validarTelefone(form.clienteTelefone)
     if (erroTel) novosErros.telefone = erroTel
+    const erroZap = erroWhatsapp(form.clienteWhatsapp)
+    if (erroZap) novosErros.whatsapp = erroZap
     setErros(novosErros)
     return Object.keys(novosErros).length === 0
   }
@@ -186,7 +189,7 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
 
   const [form, setForm] = useState({
     // Dados base
-    clienteId: '', clienteNome: '', clienteCpfCnpj: '', clienteEmail: '', clienteTelefone: '',
+    clienteId: '', clienteNome: '', clienteCpfCnpj: '', clienteEmail: '', clienteTelefone: '', clienteWhatsapp: '', clienteAutorizou: false,
     tipoServico: '', descricao: '', imovelNome: '', municipio: '', estado: '', car: '', areaHectares: '',
     valorProposto: '', observacoes: '',
     // Analista rápido
@@ -260,7 +263,7 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
 
   function resetForm() {
     setForm({
-      clienteId: '', clienteNome: '', clienteCpfCnpj: '', clienteEmail: '', clienteTelefone: '',
+      clienteId: '', clienteNome: '', clienteCpfCnpj: '', clienteEmail: '', clienteTelefone: '', clienteWhatsapp: '', clienteAutorizou: false,
       tipoServico: '', descricao: '', imovelNome: '', municipio: '', estado: '', car: '', areaHectares: '',
       valorProposto: '', observacoes: '', analistaRapidoId: '', observacoesAnalise: '',
       servicosRecomendados: [], servicosContratados: [], valorSinal: '', valorPrestacao: '',
@@ -352,6 +355,7 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
           body: JSON.stringify({
             nome: form.clienteNome, cpfCnpj: form.clienteCpfCnpj,
             email: form.clienteEmail, telefone: form.clienteTelefone,
+            whatsapp: form.clienteWhatsapp, whatsappAutorizado: form.clienteAutorizou,
             municipio: form.municipio,
           }),
         })
@@ -748,6 +752,17 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
                 <div className="space-y-2">
                   <input type="text" value={form.clienteNome} onChange={e => set('clienteNome', e.target.value)}
                     placeholder="Nome do cliente / empresa *" className="input-field" />
+                  <div>
+                    <input type="tel" inputMode="numeric" aria-label="WhatsApp do cliente" value={form.clienteWhatsapp} placeholder="WhatsApp com DDD *"
+                      onChange={e => { set('clienteWhatsapp', mascararWhatsapp(e.target.value)); setErros(p => ({ ...p, whatsapp: undefined })) }}
+                      onBlur={() => { if (form.clienteWhatsapp) setErros(p => ({ ...p, whatsapp: erroWhatsapp(form.clienteWhatsapp) || undefined })) }}
+                      className={`input-field ${erros.whatsapp ? 'input-field-error' : ''}`} />
+                    {erros.whatsapp && <p className="mt-0.5 pl-1 text-xs text-red-500">{erros.whatsapp}</p>}
+                    <label className="mt-1 flex items-center gap-2 pl-1 text-xs text-gray-600">
+                      <input type="checkbox" checked={form.clienteAutorizou} onChange={e => set('clienteAutorizou', e.target.checked)} className="accent-green-600" />
+                      Cliente autorizou contato por WhatsApp
+                    </label>
+                  </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
                       <input
@@ -792,7 +807,7 @@ export function ModalProjeto({ open, onClose, projeto, onSalvo, modoAcao = 'edit
                             setErros(prev => ({ ...prev, telefone: err || undefined }))
                           }
                         }}
-                        placeholder="(00) 00000-0000"
+                        placeholder="Outro telefone (opcional)"
                         maxLength={15}
                         inputMode="numeric"
                         className={`input-field ${erros.telefone ? 'input-field-error' : ''}`}

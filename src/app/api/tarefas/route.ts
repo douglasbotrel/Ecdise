@@ -3,6 +3,8 @@ import { prisma } from '@/lib/prisma'
 import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { filtroDeArquivos } from '@/lib/arquivos'
+import { reabrirSolicitacao } from '@/lib/cobrancaServer'
+import { responderErro } from '@/lib/erroApi'
 
 const PODE_DEFINIR_DATA_CAMPO = ['ADMIN', 'GESTOR_CAMPO', 'GESTOR_GERAL', 'GESTOR_OPERACIONAL']
 
@@ -43,8 +45,8 @@ export async function GET(request: NextRequest) {
 
     const visivel = await filtroDeArquivos(user, tarefas.map(t => t.projetoId))
     return NextResponse.json({ tarefas: tarefas.map(t => ({ ...t, documentos: t.documentos.filter(visivel) })) })
-  } catch {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+  } catch (error) {
+    return responderErro('GET /api/tarefas', error)
   }
 }
 
@@ -94,8 +96,8 @@ export async function POST(request: NextRequest) {
     })
 
     return NextResponse.json({ tarefa }, { status: 201 })
-  } catch {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+  } catch (error) {
+    return responderErro('POST /api/tarefas', error)
   }
 }
 
@@ -107,7 +109,7 @@ export async function PATCH(request: NextRequest) {
     const body = await request.json()
     const recusa = recusarImpossiveis(body, request.url)
     if (recusa) return recusa
-    const { id, status, responsavelId, prazo, descricao, observacao, requerVistoriaCampo, dataCampo, titulo, motivo } = body
+    const { id, status, responsavelId, prazo, descricao, observacao, requerVistoriaCampo, dataCampo, titulo, motivo, aguardandoCliente } = body
 
     if (!id) return NextResponse.json({ error: 'ID da tarefa é obrigatório' }, { status: 400 })
 
@@ -168,6 +170,10 @@ export async function PATCH(request: NextRequest) {
       ...((status === 'PENDENTE' || status === 'EM_ANDAMENTO') && { dataConclusao: null }),
       ...(status === 'CANCELADA'         && { observacao: `Cancelada: ${String(motivo).trim()}` }),
     }
+
+    // "Aguardando cliente": o texto vira item da lista de cobrança do ADM
+    if (aguardandoCliente !== undefined) updateData.aguardandoCliente = String(aguardandoCliente ?? '').trim().slice(0, 300) || null
+    if (status === 'CONCLUIDA') updateData.aguardandoCliente = null
 
     // prazo: operacional pode setar prazo apenas se NÃO for tarefa de campo aguardando definição
     if (prazo !== undefined) {
@@ -273,6 +279,8 @@ export async function PATCH(request: NextRequest) {
       data: updateData,
       include: { responsavel: { select: { id: true, nome: true } } }
     })
+
+    if (updateData.aguardandoCliente && updateData.aguardandoCliente !== tarefaAtual.aguardandoCliente) await reabrirSolicitacao(`tarefa:${id}`)
 
     // ── Tarefa concluída no Operacional → fecha a vistoria de campo vinculada ──
     // Evita que a vistoria continue aparecendo em "Minhas Vistorias" (Agendada/
@@ -389,7 +397,6 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ tarefa })
   } catch (error) {
-    console.error(error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('PATCH /api/tarefas', error)
   }
 }

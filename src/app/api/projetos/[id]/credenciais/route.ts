@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
 import { lerCredenciais } from '@/lib/credenciais'
+import { responderErro } from '@/lib/erroApi'
 
 const ROLES_LIVRES = ['ADMIN', 'GESTOR_GERAL', 'GESTOR_OPERACIONAL', 'SUPERVISOR']
 
@@ -47,7 +48,6 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
 
     return NextResponse.json({ sistema, login: cred.login || '', senha: cred.senha || '' })
   } catch (error) {
-    console.error('[projetos/credenciais GET]', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/projetos/[id]/credenciais', error)
   }
 }

@@ -4,6 +4,7 @@ import { recusarImpossiveis } from '@/lib/valoresServer'
 import { exigirModulo } from '@/lib/permissoes'
 import { montarParcelas, numeroOuNulo, refazerEmAberto, somaParcelas, temRecebimento, valorDaParcela } from '@/lib/parcelas'
 import { hojeDataPura } from '@/lib/indicadores'
+import { responderErro } from '@/lib/erroApi'
 
 export async function PATCH(request: NextRequest, { params }: { params: { id: string } }) {
   try {
@@ -140,8 +141,7 @@ export async function PATCH(request: NextRequest, { params }: { params: { id: st
 
     return NextResponse.json({ contrato: contratoAtualizado, parcelasGeradas })
   } catch (error) {
-    console.error('Erro ao atualizar contrato:', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('PATCH /api/contratos/[id]', error)
   }
 }
 
@@ -161,7 +161,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
 
     if (!contrato) return NextResponse.json({ error: 'Não encontrado' }, { status: 404 })
     return NextResponse.json({ contrato })
-  } catch {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+  } catch (error) {
+    return responderErro('GET /api/contratos/[id]', error)
   }
 }

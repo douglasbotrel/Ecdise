@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser } from '@/lib/auth'
 import { podeAcessarModulo } from '@/lib/permissoes'
+import { responderErro } from '@/lib/erroApi'
 
 // POST /api/condicionantes-licenca — adiciona um item ao plano de ação de uma licença
 export async function POST(request: NextRequest) {
@@ -48,8 +49,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ item }, { status: 201 })
   } catch (error) {
-    console.error('[condicionantes-licenca POST]', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('POST /api/condicionantes-licenca', error)
   }
 }
 
@@ -97,8 +97,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ item })
   } catch (error) {
-    console.error('[condicionantes-licenca PATCH]', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('PATCH /api/condicionantes-licenca', error)
   }
 }
 
@@ -130,7 +129,6 @@ export async function DELETE(request: NextRequest) {
 
     return NextResponse.json({ ok: true })
   } catch (error) {
-    console.error('[condicionantes-licenca DELETE]', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('DELETE /api/condicionantes-licenca', error)
   }
 }

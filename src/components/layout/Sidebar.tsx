@@ -6,7 +6,7 @@ import { usePathname } from 'next/navigation'
 import {
   LayoutDashboard, Briefcase, FileText, Settings,
   ClipboardList, MapPin, DollarSign, CheckSquare,
-  BarChart3, ChevronLeft, ChevronRight, X, FileSearch, Users, ListChecks, Users2, Award, Landmark
+  BarChart3, ChevronLeft, ChevronRight, X, FileSearch, Users, ListChecks, Users2, Award, Landmark, MessageCircle
 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -34,6 +34,12 @@ const navItems = [
     label: 'Clientes',
     icon: Users,
     modulo: 'clientes',
+  },
+  {
+    href: '/cobrancas',
+    label: 'Cobranças',
+    icon: MessageCircle,
+    modulo: 'cobrancas',
   },
   {
     href: '/contratos',
@@ -118,13 +124,15 @@ interface SidebarProps {
   mobileOpen?: boolean
   onMobileClose?: () => void
   modulosPermitidos?: string[] | null  // null = sem restrição (admin)
+  role?: string
 }
 
-export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, modulosPermitidos }: SidebarProps) {
+export function Sidebar({ collapsed, onToggle, mobileOpen, onMobileClose, modulosPermitidos, role }: SidebarProps) {
   const pathname = usePathname()
 
   // null = sem restrição; array vazio ou preenchido = filtrar
   function podeVer(modulo: string) {
+    if (modulo === 'cobrancas') return role === 'ADMIN' // só o ADMIN cobra clientes
     if (modulosPermitidos === null || modulosPermitidos === undefined) return true
     return modulosPermitidos.includes(modulo)
   }

@@ -26,11 +26,18 @@ export const CATEGORIAS_DOCUMENTOS: CategoriaArquivo[] = [
   { value: 'CCIR',                 label: 'CCIR',           cor: 'bg-green-100 text-green-700' },
   { value: 'ESCRITURA',            label: 'Escritura',      cor: 'bg-amber-100 text-amber-700' },
   { value: 'MATRICULA',            label: 'Matrícula',      cor: 'bg-amber-100 text-amber-700' },
+  { value: 'CAF',                  label: 'CAF',            cor: 'bg-lime-100 text-lime-800' },
+  { value: 'CONTRATO_SOCIAL',      label: 'Contrato social', cor: 'bg-slate-100 text-slate-700' },
+  { value: 'CARTAO_CNPJ',          label: 'Cartão CNPJ',    cor: 'bg-slate-100 text-slate-700' },
+  { value: 'DOC_REPRESENTANTE',    label: 'Doc. do representante', cor: 'bg-slate-100 text-slate-700' },
   { value: 'CONTRATO',             label: 'Contrato',       cor: 'bg-pink-100 text-pink-700',       subpasta: 'Contrato' },
   { value: 'CREDITO_RURAL',        label: 'Crédito Rural',  cor: 'bg-orange-100 text-orange-700',   subpasta: 'Crédito Rural' },
   { value: 'COMPROVANTE',          label: 'Comprovante (financeiro)', cor: 'bg-emerald-100 text-emerald-700', subpasta: 'Financeiro' },
   { value: 'SOLICITACAO',          label: 'Solicitação',    cor: 'bg-sky-100 text-sky-700' },
 ]
+
+// O que o cliente entrega (vai para a pasta Documentos)
+export const CATEGORIAS_DO_CLIENTE = CATEGORIAS_DOCUMENTOS.filter(c => !c.subpasta && c.value !== 'SOLICITACAO')
 
 const TODAS = [...CATEGORIAS_DOCUMENTOS, ...CATEGORIAS_OPERACIONAL]
 

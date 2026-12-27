@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, Fragment } from 'react'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { toast } from 'sonner'
+import { mascararWhatsapp, erroWhatsapp } from '@/lib/whatsapp'
 import { Plus, Search, Edit2, X, Users, Loader2, ChevronDown, ChevronUp, MapPin, Home } from 'lucide-react'
 
 interface ClienteForm {
@@ -15,11 +16,16 @@ interface ClienteForm {
   estado: string
   cep: string
   observacoes: string
+  whatsapp: string
+  whatsappContato: string
+  whatsappConfirmado: boolean
+  whatsappAutorizado: boolean
 }
 
 const FORM_VAZIO: ClienteForm = {
   nome: '', cpfCnpj: '', email: '', telefone: '',
   endereco: '', municipio: '', estado: '', cep: '', observacoes: '',
+  whatsapp: '', whatsappContato: '', whatsappConfirmado: false, whatsappAutorizado: false,
 }
 
 function formFromCliente(c: any): ClienteForm {
@@ -33,6 +39,10 @@ function formFromCliente(c: any): ClienteForm {
     estado: c.estado || '',
     cep: c.cep || '',
     observacoes: c.observacoes || '',
+    whatsapp: mascararWhatsapp(c.whatsapp),
+    whatsappContato: c.whatsappContato || '',
+    whatsappConfirmado: !!c.whatsappConfirmado,
+    whatsappAutorizado: !!c.whatsappAutorizadoEm,
   }
 }
 
@@ -136,6 +146,17 @@ export default function ClientesPage() {
     return () => clearTimeout(t)
   }, [load])
 
+  // Vindo do aviso "Cadastrar WhatsApp": abre o cadastro do cliente
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('editar')
+    if (!id) return
+    window.history.replaceState(null, '', '/clientes')
+    fetch(`/api/clientes/${id}`).then(r => (r.ok ? r.json() : null)).then(d => {
+      if (d?.cliente) abrirEditar(d.cliente)
+      else toast.error('Cliente não encontrado')
+    }).catch(() => toast.error('Erro ao abrir o cliente'))
+  }, [])
+
   function abrirNovo() {
     setClienteSelecionado(null)
     setForm(FORM_VAZIO)
@@ -158,6 +179,9 @@ export default function ClientesPage() {
       toast.error('Nome e CPF/CNPJ são obrigatórios')
       return
     }
+    // Cliente antigo pode ser salvo sem WhatsApp; novo, não
+    const erroZap = form.whatsapp || !clienteSelecionado || clienteSelecionado.whatsapp ? erroWhatsapp(form.whatsapp) : ''
+    if (erroZap) { toast.error(erroZap); return }
     setSalvando(true)
     try {
       const editando = !!clienteSelecionado
@@ -246,7 +270,7 @@ export default function ClientesPage() {
                     </td>
                     <td className="px-4 py-3">
                       <p className="text-sm text-gray-700">{c.email || <span className="text-gray-300">—</span>}</p>
-                      <p className="text-xs text-gray-400">{c.telefone || '—'}</p>
+                      <p className="text-xs text-gray-400">{c.whatsapp ? `WhatsApp ${mascararWhatsapp(c.whatsapp)}` : <span className="text-amber-700">Sem WhatsApp{c.telefone && ` · ${c.telefone}`}</span>}</p>
                     </td>
                     <td className="px-4 py-3">
                       <span className="text-sm text-gray-600">
@@ -338,6 +362,29 @@ export default function ClientesPage() {
                   <label className="block text-xs font-medium text-gray-600 mb-1">CPF/CNPJ *</label>
                   <input type="text" value={form.cpfCnpj} onChange={e => setForm(f => ({ ...f, cpfCnpj: e.target.value }))}
                     className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500" />
+                </div>
+                <div>
+                  <label htmlFor="cli-whatsapp" className="block text-xs font-medium text-gray-600 mb-1">WhatsApp {(!clienteSelecionado || clienteSelecionado.whatsapp) && '*'}</label>
+                  <input id="cli-whatsapp" type="tel" inputMode="numeric" value={form.whatsapp} placeholder="(00) 90000-0000"
+                    onChange={e => setForm(f => ({ ...f, whatsapp: mascararWhatsapp(e.target.value) }))}
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500" />
+                </div>
+                <div>
+                  <label htmlFor="cli-contato" className="block text-xs font-medium text-gray-600 mb-1">Quem recebe (se não for o titular)</label>
+                  <input id="cli-contato" type="text" value={form.whatsappContato} onChange={e => setForm(f => ({ ...f, whatsappContato: e.target.value }))} placeholder="Ex: gerente da fazenda"
+                    className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-green-500" />
+                </div>
+                <div className="col-span-2 space-y-1.5">
+                  <label className="flex items-center gap-2 text-sm text-gray-700">
+                    <input type="checkbox" checked={form.whatsappAutorizado} onChange={e => setForm(f => ({ ...f, whatsappAutorizado: e.target.checked }))} className="h-4 w-4 accent-green-600" />
+                    Cliente autorizou contato por WhatsApp
+                  </label>
+                  {clienteSelecionado?.whatsapp && (
+                    <label className="flex items-center gap-2 text-sm text-gray-700">
+                      <input type="checkbox" checked={form.whatsappConfirmado} onChange={e => setForm(f => ({ ...f, whatsappConfirmado: e.target.checked }))} className="h-4 w-4 accent-green-600" />
+                      Número confirmado (o cliente já respondeu por ele)
+                    </label>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-medium text-gray-600 mb-1">E-mail</label>

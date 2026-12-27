@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { ErroDrive, enviarParaLixeira } from '@/lib/drive'
+import { responderErro } from '@/lib/erroApi'
 
 export async function DELETE(
   _req: NextRequest,
@@ -26,7 +27,6 @@ export async function DELETE(
     return NextResponse.json({ ok: true })
   } catch (error) {
     if (error instanceof ErroDrive) return NextResponse.json({ error: error.message }, { status: error.status })
-    console.error('Erro ao excluir documento:', error)
-    return NextResponse.json({ error: 'Erro ao excluir documento' }, { status: 500 })
+    return responderErro('DELETE /api/documentos/[id]', error, undefined, 'Erro ao excluir documento')
   }
 }

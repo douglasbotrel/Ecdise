@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma'
 import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser } from '@/lib/auth'
 import { contratoQuitado } from '@/lib/parcelas'
+import { responderErro } from '@/lib/erroApi'
 
 export async function GET(request: NextRequest) {
   try {
@@ -134,8 +135,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ projetos, total, page, limit, contagens })
   } catch (error) {
-    console.error('Erro ao buscar projetos:', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/projetos', error)
   }
 }
 
@@ -239,7 +239,6 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ projeto }, { status: 201 })
   } catch (error) {
-    console.error('Erro ao criar projeto:', error)
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('POST /api/projetos', error)
   }
 }

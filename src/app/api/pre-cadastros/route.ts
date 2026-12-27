@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser, hasPermission } from '@/lib/auth'
+import { responderErro } from '@/lib/erroApi'
 
 export async function GET(request: NextRequest) {
   try {
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest) {
 
     return NextResponse.json({ error: 'Tipo inválido' }, { status: 400 })
   } catch (error) {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('GET /api/pre-cadastros', error)
   }
 }
 
@@ -76,7 +77,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json({ error: 'Tipo inválido' }, { status: 400 })
   } catch (error) {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('POST /api/pre-cadastros', error)
   }
 }
 
@@ -139,7 +140,7 @@ export async function PATCH(request: NextRequest) {
 
     return NextResponse.json({ error: 'Tipo inválido' }, { status: 400 })
   } catch (error) {
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('PATCH /api/pre-cadastros', error)
   }
 }
 
@@ -194,6 +195,6 @@ export async function DELETE(request: NextRequest) {
         { status: 409 }
       )
     }
-    return NextResponse.json({ error: 'Erro interno' }, { status: 500 })
+    return responderErro('DELETE /api/pre-cadastros', error)
   }
 }

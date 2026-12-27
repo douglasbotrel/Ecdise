@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { getCurrentUser } from '@/lib/auth'
-import { responderErro } from '@/lib/erroApi'
+import { ACAO_ERRO, responderErro } from '@/lib/erroApi'
+import { clientesPendentes, lerConfigCobranca } from '@/lib/cobrancaServer'
 import { somaParcelas } from '@/lib/parcelas'
 import { conexaoDrive } from '@/lib/drive'
 import { CATEGORIA_CREDITO } from '@/lib/creditoRural'
@@ -21,7 +22,7 @@ export async function GET() {
     const projetoAtivo = { excluido: false, etapaPipeline: { not: 'CANCELADO' } }
     const contratoAtivo = { statusContrato: { notIn: ['DESISTENCIA', 'CANCELADO'] }, projeto: projetoAtivo }
 
-    const [contratos, parciais, semContrato, semResponsavel, servicos, drive] = await Promise.all([
+    const [contratos, parciais, semContrato, semResponsavel, servicos, drive, aCobrar, errosHoje] = await Promise.all([
       prisma.contrato.findMany({
         where: contratoAtivo,
         select: {
@@ -48,6 +49,9 @@ export async function GET() {
       }),
       prisma.tipoServico.findMany({ where: { ativo: true, valor: { lte: 0 }, categoria: { not: CATEGORIA_CREDITO } }, select: { nome: true }, orderBy: { nome: 'asc' } }),
       conexaoDrive(),
+      // Cobrança de cliente e erros do sistema: só o ADMIN (o Gestor Geral não cobra)
+      user.role === 'ADMIN' ? lerConfigCobranca().then(cfg => clientesPendentes(cfg)) : [],
+      user.role === 'ADMIN' ? prisma.log.count({ where: { acao: ACAO_ERRO, criadoEm: { gt: new Date(Date.now() - 86_400_000) } } }) : 0,
     ])
 
     const ref = (p: { id: string; codigo: string; imovelNome: string | null; cliente: { nome: string } }) =>
@@ -60,6 +64,10 @@ export async function GET() {
       semResponsavel: semResponsavel.map(ref),
       servicosSemPreco: servicos.map(s => s.nome),
       driveParado: !!drive?.erro,
+      aCobrar: aCobrar
+        .map(c => ({ id: c.id, nome: c.nome, temWhatsapp: !!c.whatsapp, itens: c.itens.filter(i => i.cobrarHoje).map(i => i.titulo) }))
+        .filter(c => c.itens.length > 0),
+      errosHoje,
     }, new Date())
 
     return NextResponse.json({ itens })
