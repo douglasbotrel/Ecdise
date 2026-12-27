@@ -42,11 +42,7 @@ npm run dev
 Acesse: **http://localhost:3000**
 
 ### Credenciais de acesso (desenvolvimento)
-| Usuário | Email | Senha | Perfil |
-|---------|-------|-------|--------|
-| Admin | admin@ecdise.com | admin@ecdise2024 | Administrador (acesso total) |
-| Gestor | gestor@ecdise.com | gestor@ecdise2024 | Gestor Geral |
-| Analista | analista@ecdise.com | analista@ecdise2024 | Analista Ambiental |
+`npm run db:seed` cria os administradores e mostra no terminal uma senha provisória para cada um. Altere no primeiro acesso.
 
 ---
 

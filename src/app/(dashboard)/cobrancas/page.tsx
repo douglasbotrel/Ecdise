@@ -76,7 +76,7 @@ export default function CobrancasPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold text-gray-900">Cobranças</h1>
-        <p className="mt-1 text-sm text-gray-500">O sistema mostra o que falta de cada cliente e escreve a mensagem. Nada é enviado sem o seu OK.</p>
+        <p className="mt-1 text-sm text-gray-500">Clientes com contrato assinado e projeto em operação. Nada é enviado sem o seu OK.</p>
       </div>
 
       <div className="flex overflow-x-auto border-b border-gray-100">

@@ -6,7 +6,7 @@ const agora = new Date('2026-12-27T15:00:00Z')
 const dias = (n: number) => new Date(agora.getTime() - n * 86_400_000)
 const cfg = lerConfig(null)
 const projeto = (p: Partial<ProjetoCobranca> = {}): ProjetoCobranca => ({
-  id: 'p1', codigo: 'PRJ-1', tipoServico: 'Ambiental', imovelNome: 'Fazenda Boa', car: null, etapaPipeline: 'OPERACIONAL', protocolado: false,
+  id: 'p1', codigo: 'PRJ-1', tipoServico: 'Ambiental', imovelNome: 'Fazenda Boa', car: null, etapaPipeline: 'OPERACIONAL', contratoAssinado: true, protocolado: false,
   criadoEm: dias(100), servicos: [], documentos: [], tarefas: [], acoes: [], itensCredito: [], ...p,
 })
 const cliente = (projetos: ProjetoCobranca[], c: Partial<ClienteCobranca> = {}): ClienteCobranca =>
@@ -43,6 +43,20 @@ test('arquivo anexado resolve o item; certidão OU escritura; vencido volta', ()
 test('documento do cliente vale para todos os projetos, mesmo vindo de um concluído', () => {
   const c = cliente([projeto({ etapaPipeline: 'CONCLUIDO', documentos: [{ categoria: 'RG', criadoEm: dias(300) }] }), projeto({ id: 'p2', imovelNome: 'Outra' })])
   assert.ok(!chaves(c).includes('cliente:RG'))
+})
+
+test('antes da operação, ou sem contrato assinado, nada é cobrado', () => {
+  const tudo = { acoes: [{ id: 'a', descricao: 'x', prazo: null }], tarefas: [{ id: 't', aguardandoCliente: 'y' }] }
+  const manual = [guardada('manual:1', {}), guardada('manual:2', { projetoId: 'p1' })]
+  for (const p of [
+    ...['SOLICITACAO', 'EM_ANALISE_RAPIDA', 'ANALISE_CONCLUIDA', 'AGUARDANDO_CONTRATO', 'AGUARDANDO_SINAL', 'CANCELADO'].map(etapaPipeline => ({ etapaPipeline })),
+    { contratoAssinado: false }, { contratoAssinado: false, etapaPipeline: 'EM_EXECUCAO' },
+  ]) assert.deepEqual(chaves(cliente([projeto({ ...tudo, ...p })], { solicitacoes: manual })), [], JSON.stringify(p))
+  assert.equal(chaves(cliente([projeto({ etapaPipeline: 'EM_EXECUCAO' })], { solicitacoes: manual })).length, 9)
+})
+
+test('projeto ainda em negociação não aumenta a cobrança de quem já está em operação', () => {
+  assert.equal(chaves(cliente([projeto(), projeto({ id: 'p2', imovelNome: 'Outra', etapaPipeline: 'SOLICITACAO' })])).length, 7)
 })
 
 test('protocolado, concluído, cancelado e Crédito Rural não pedem a lista mínima', () => {

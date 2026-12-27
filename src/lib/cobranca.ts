@@ -102,7 +102,7 @@ const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 
 export type ProjetoCobranca = {
   id: string; codigo: string; tipoServico: string; imovelNome: string | null; car: string | null
-  etapaPipeline: string; protocolado: boolean; criadoEm: Date
+  etapaPipeline: string; contratoAssinado: boolean; protocolado: boolean; criadoEm: Date
   servicos: string[]
   documentos: { categoria: string | null; criadoEm: Date }[]
   tarefas: { id: string; aguardandoCliente: string }[]
@@ -137,7 +137,15 @@ export type ItemCobranca = {
 }
 
 const DIA = 86_400_000
-const ENCERRADAS = ['CONCLUIDO', 'CANCELADO']
+export const CONTRATO_ASSINADO = ['ASSINADO', 'ATIVO', 'FINALIZADO']
+
+// Regra do ADM (dez/2026): só se cobra cliente com contrato assinado e projeto em operação.
+// Antes disso (solicitação, análise, contrato, sinal) nada é pedido.
+const emOperacao = (p: ProjetoCobranca) => p.contratoAssinado && ['OPERACIONAL', 'EM_EXECUCAO'].includes(p.etapaPipeline)
+// Já saiu da operação e está no órgão: só o que o órgão exigir (inclui processos importados, sem contrato no sistema)
+const noOrgao = (p: ProjetoCobranca) => p.etapaPipeline === 'CONCLUIDO'
+const podeCobrar = (p: ProjetoCobranca) => emOperacao(p) || noOrgao(p)
+
 export const GRUPO_CLIENTE = 'Seus documentos'
 
 export const ehPessoaJuridica = (cpfCnpj: string) => cpfCnpj.replace(/\D/g, '').length === 14
@@ -184,7 +192,7 @@ export function itensPendentes(c: ClienteCobranca, extrasPorServico: Map<string,
   }
 
   // Documentos: só enquanto o projeto está sendo montado. Protocolado, o que foi entregue já serviu.
-  const emMontagem = (p: ProjetoCobranca) => !ENCERRADAS.includes(p.etapaPipeline) && !p.protocolado && p.tipoServico !== TIPO_CREDITO
+  const emMontagem = (p: ProjetoCobranca) => emOperacao(p) && !p.protocolado && p.tipoServico !== TIPO_CREDITO
   const pj = ehPessoaJuridica(c.cpfCnpj)
   const minimos = DOCUMENTOS_MINIMOS
     .filter(d => cfg.documentos[d.chave]?.ativo && (d.pessoa === 'TODOS' || d.pessoa === (pj ? 'PJ' : 'PF')))
@@ -231,11 +239,11 @@ export function itensPendentes(c: ClienteCobranca, extrasPorServico: Map<string,
         if (s !== 'ok') incluir({ ...base, chave, titulo: e.titulo, instrucao: e.instrucao, origem: 'SERVICO', categoria: e.categoria || null, vencido: s === 'vencido', prazo: null })
       }
     }
-    if (p.etapaPipeline === 'CANCELADO') continue
+    if (!podeCobrar(p)) continue
     for (const a of p.acoes) {
       incluir({ ...base, chave: `acao:${a.id}`, titulo: a.descricao, instrucao: '', origem: 'ORGAO', categoria: null, prazo: a.prazo })
     }
-    if (p.etapaPipeline === 'CONCLUIDO') continue
+    if (!emOperacao(p)) continue
     for (const t of p.tarefas) {
       incluir({ ...base, chave: `tarefa:${t.id}`, titulo: t.aguardandoCliente, instrucao: '', origem: 'TAREFA', categoria: null, prazo: null })
     }
@@ -249,7 +257,7 @@ export function itensPendentes(c: ClienteCobranca, extrasPorServico: Map<string,
   for (const s of c.solicitacoes) {
     if (!s.chave.startsWith('manual:')) continue
     const p = c.projetos.find(x => x.id === s.projetoId)
-    if (s.projetoId && (!p || p.etapaPipeline === 'CANCELADO')) continue
+    if (p ? !podeCobrar(p) : s.projetoId || !c.projetos.some(podeCobrar)) continue
     incluir({
       chave: s.chave, titulo: s.titulo, instrucao: s.instrucao || '', grupo: p ? nomeDoProjeto(p) : GRUPO_CLIENTE, origem: 'MANUAL',
       projetoId: p?.id ?? null, codigo: p?.codigo ?? null, categoria: null, vencido: false, prazo: s.prazo,

@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from './prisma'
 import { getCurrentUser, type JWTPayload } from './auth'
 import { lerListaJson } from './tarefasPadrao'
-import { itensPendentes, lerConfig, lerExtras, type ConfigCobranca, type ItemCobranca } from './cobranca'
+import { CONTRATO_ASSINADO, itensPendentes, lerConfig, lerExtras, type ConfigCobranca, type ItemCobranca } from './cobranca'
 
 // Decisão do cliente (dez/2026): só o ADMIN cobra. Gestor Geral não entra.
 export async function exigirAdmin(): Promise<JWTPayload | NextResponse> {
@@ -42,7 +42,7 @@ export async function clientesPendentes(cfg: ConfigCobranca, clienteId?: string)
           select: {
             id: true, codigo: true, tipoServico: true, imovelNome: true, car: true, etapaPipeline: true, criadoEm: true,
             protocoloData: true, protocoloCodigoOrgao: true, servicosContratados: true,
-            contrato: { select: { servicosContratados: true } },
+            contrato: { select: { servicosContratados: true, statusContrato: true } },
             _count: { select: { processos: true } },
             documentos: { select: { categoria: true, criadoEm: true } },
             tarefas: { where: { aguardandoCliente: { not: null }, status: { notIn: ['CONCLUIDA', 'CANCELADA'] } }, select: { id: true, aguardandoCliente: true } },
@@ -68,6 +68,7 @@ export async function clientesPendentes(cfg: ConfigCobranca, clienteId?: string)
         const contratados = lerListaJson(p.servicosContratados)
         return {
           ...p,
+          contratoAssinado: CONTRATO_ASSINADO.includes(p.contrato?.statusContrato ?? ''),
           protocolado: !!p.protocoloData || !!p.protocoloCodigoOrgao || p._count.processos > 0,
           servicos: contratados.length ? contratados : lerListaJson(p.contrato?.servicosContratados),
           tarefas: p.tarefas.map(t => ({ id: t.id, aguardandoCliente: t.aguardandoCliente! })),

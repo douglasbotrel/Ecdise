@@ -12,13 +12,13 @@ export function AguardandoCliente({ tarefaId, atual, onSaved }: { tarefaId: stri
         method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: tarefaId, aguardandoCliente: texto }),
       })
       if (!res.ok) { toast.error((await res.json().catch(() => ({}))).error || 'Erro ao salvar'); return }
-      toast.success(texto ? 'Enviado para a lista de cobrança do ADM' : 'A tarefa não aguarda mais o cliente')
+      toast.success(texto ? 'Salvo. O ADM pode cobrar se o contrato estiver assinado' : 'A tarefa não aguarda mais o cliente')
       onSaved()
     } catch { toast.error('Sem conexão. Tente novamente.') }
   }
   async function editar() {
     const texto = await pedirTexto({
-      titulo: 'Aguardando cliente', mensagem: 'Escreva como o cliente deve entender: o texto vai na mensagem de cobrança, depois do OK do ADM.',
+      titulo: 'Aguardando cliente', mensagem: 'Escreva como o cliente deve entender: o texto vai na mensagem de cobrança, depois do OK do ADM. Só entra na cobrança com o contrato assinado.',
       label: 'O que preciso do cliente', placeholder: 'Ex: foto da placa do poço', valorInicial: atual || '', textoConfirmar: 'Salvar',
     })
     if (texto) salvar(texto)

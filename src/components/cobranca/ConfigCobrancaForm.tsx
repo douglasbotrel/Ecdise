@@ -54,7 +54,7 @@ export function ConfigCobrancaForm({ config, onSalvo }: { config: ConfigCobranca
       <div>
         <h2 className="text-sm font-medium text-gray-700">Documentos pedidos em todo processo ambiental</h2>
         <p className="mb-2 text-xs text-gray-500">
-          A validade conta do dia em que o arquivo entrou no sistema e só vale até o protocolo. Em branco, não vence. Documentos de cada serviço ficam em <Link href="/configuracoes?aba=servicos" className="underline">Cadastro Base</Link>.
+          Pedidos a partir do contrato assinado e do projeto em operação. A validade conta do dia em que o arquivo entrou no sistema e só vale até o protocolo. Em branco, não vence. Documentos de cada serviço ficam em <Link href="/configuracoes?aba=servicos" className="underline">Cadastro Base</Link>.
         </p>
         <ul className="divide-y divide-gray-50">
           {DOCUMENTOS_MINIMOS.map(d => {

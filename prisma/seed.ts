@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client'
 import bcrypt from 'bcryptjs'
+import { randomBytes } from 'crypto'
 
 const prisma = new PrismaClient()
 
@@ -39,7 +40,6 @@ async function main() {
     {
       nome:         'Douglas',
       email:        'douglas@ecdise.com',
-      senha:        'Douglas@2024',
       cargo:        'Administrador',
       role:         'ADMIN',
       departamento: 'GESTAO_GERAL',
@@ -47,22 +47,28 @@ async function main() {
     {
       nome:         'Bruno',
       email:        'bruno@ecdise.com',
-      senha:        'Bruno@2024',
       cargo:        'Administrador',
       role:         'ADMIN',
       departamento: 'GESTAO_GERAL',
     },
   ]
 
+  // Nenhuma senha fica no código: cada administrador novo recebe uma sorteada, mostrada só aqui.
+  // Quem já existe continua com a senha que tem.
+  const novas: string[] = []
   for (const u of usuarios) {
-    const senhaHash = await bcrypt.hash(u.senha, 10)
-    await prisma.usuario.upsert({
-      where:  { email: u.email },
-      update: { nome: u.nome, cargo: u.cargo, ativo: true },
-      create: {
+    const existe = await prisma.usuario.findUnique({ where: { email: u.email }, select: { id: true } })
+    if (existe) {
+      await prisma.usuario.update({ where: { id: existe.id }, data: { nome: u.nome, cargo: u.cargo, ativo: true } })
+      continue
+    }
+    const senha = randomBytes(12).toString('base64url')
+    novas.push(`${u.email}  |  ${senha}`)
+    await prisma.usuario.create({
+      data: {
         nome:         u.nome,
         email:        u.email,
-        senha:        senhaHash,
+        senha:        await bcrypt.hash(senha, 12),
         cargo:        u.cargo,
         role:         u.role,
         departamento: u.departamento,
@@ -73,10 +79,10 @@ async function main() {
   console.log('✅ Usuários criados')
 
   console.log('\n🎉 Seed concluído!')
-  console.log('\n📋 Credenciais de acesso:')
-  console.log('   Douglas: douglas@ecdise.com  |  Douglas@2024')
-  console.log('   Bruno:   bruno@ecdise.com    |  Bruno@2024')
-  console.log('\n⚠️  Altere as senhas após o primeiro acesso!')
+  if (novas.length) {
+    console.log('\n📋 Senhas provisórias (não aparecem de novo; altere no primeiro acesso):')
+    novas.forEach(n => console.log(`   ${n}`))
+  }
 }
 
 main()
