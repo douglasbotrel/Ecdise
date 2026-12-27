@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Este projeto não é do cliente' }, { status: 400 })
     }
     if (!(await projetosCobraveis(String(b.projetoId))).length) {
-      return NextResponse.json({ error: 'Só para projeto em operação (contrato assinado) ou em acompanhamento, sem licença emitida' }, { status: 409 })
+      return NextResponse.json({ error: 'Só para projeto no Operacional ou em acompanhamento, sem licença emitida' }, { status: 409 })
     }
     if (b.prazo && Number.isNaN(Date.parse(b.prazo))) return NextResponse.json({ error: 'Prazo inválido' }, { status: 400 })
     const item = await prisma.solicitacaoCliente.create({

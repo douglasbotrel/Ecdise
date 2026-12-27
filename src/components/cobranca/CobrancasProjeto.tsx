@@ -39,7 +39,7 @@ export function CobrancasProjeto({ projetoId, versao }: { projetoId: string; ver
           <h3 id="cobrancas-projeto" className="font-semibold text-gray-900">Cobranças do cliente</h3>
           <p className="text-xs text-gray-500">
             {licenciado ? 'Licença emitida: não há mais o que cobrar neste processo.'
-              : !cobravel ? 'Disponível com contrato assinado e projeto em operação.'
+              : !cobravel ? 'Disponível quando o projeto entrar no Operacional.'
               : cliente.itens.length === 0 ? 'Nada pendente do cliente neste processo.'
               : `${cliente.itens.length} pendente(s) · ${paraHoje} para cobrar hoje`}
           </p>

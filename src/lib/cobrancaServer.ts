@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server'
 import { prisma } from './prisma'
 import { getCurrentUser, type JWTPayload } from './auth'
 import { lerListaJson } from './tarefasPadrao'
-import { CONTRATO_ASSINADO, itensPendentes, jaLicenciado, lerConfig, lerExtras, type ConfigCobranca, type ItemCobranca } from './cobranca'
+import { itensPendentes, jaLicenciado, lerConfig, lerExtras, type ConfigCobranca, type ItemCobranca } from './cobranca'
 
 // Decisão do cliente (dez/2026): só o ADMIN cobra. Gestor Geral não entra.
 export async function exigirAdmin(): Promise<JWTPayload | NextResponse> {
@@ -27,7 +27,7 @@ export async function projetosCobraveis(projetoId?: string) {
       ...(projetoId && { id: projetoId }), excluido: false, cliente: { ativo: true },
       OR: [
         { etapaPipeline: 'CONCLUIDO', emAcompanhamento: true },
-        { etapaPipeline: { in: ['OPERACIONAL', 'EM_EXECUCAO'] }, contrato: { statusContrato: { in: CONTRATO_ASSINADO } } },
+        { etapaPipeline: { in: ['OPERACIONAL', 'EM_EXECUCAO'] } },
       ],
     },
     orderBy: [{ cliente: { nome: 'asc' } }, { criadoEm: 'desc' }],
@@ -61,7 +61,7 @@ export async function clientesPendentes(cfg: ConfigCobranca, clienteId?: string)
           select: {
             id: true, codigo: true, tipoServico: true, imovelNome: true, car: true, etapaPipeline: true, emAcompanhamento: true, criadoEm: true,
             protocoloData: true, protocoloCodigoOrgao: true, servicosContratados: true,
-            contrato: { select: { servicosContratados: true, statusContrato: true } },
+            contrato: { select: { servicosContratados: true } },
             _count: { select: { processos: true, licencas: true } },
             documentos: { select: { categoria: true, criadoEm: true } },
             tarefas: { where: { aguardandoCliente: { not: null }, status: { notIn: ['CONCLUIDA', 'CANCELADA'] } }, select: { id: true, aguardandoCliente: true } },
@@ -87,7 +87,6 @@ export async function clientesPendentes(cfg: ConfigCobranca, clienteId?: string)
         const contratados = lerListaJson(p.servicosContratados)
         return {
           ...p,
-          contratoAssinado: CONTRATO_ASSINADO.includes(p.contrato?.statusContrato ?? ''),
           licenciado: jaLicenciado(p._count.licencas, p._count.processos),
           protocolado: !!p.protocoloData || !!p.protocoloCodigoOrgao || p._count.processos > 0,
           servicos: contratados.length ? contratados : lerListaJson(p.contrato?.servicosContratados),

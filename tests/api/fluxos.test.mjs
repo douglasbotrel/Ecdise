@@ -65,18 +65,19 @@ test('cliente antigo sem WhatsApp continua editável; quem tem não pode ficar s
   assert.equal((await api('admin', 'PATCH', `/api/clientes/${ids.cliente}`, { whatsapp: '99981234568', whatsappConfirmado: true })).corpo.cliente.whatsappConfirmado, false)
 })
 
-test('só cobra com contrato assinado e projeto em operação; o aviso é só do ADMIN', async () => {
+test('só cobra a partir do Operacional, com ou sem contrato assinado; o aviso é só do ADMIN', async () => {
   const r = await api('admin', 'POST', '/api/projetos', { clienteId: ids.cliente, tipoServico: 'Ambiental', imovelNome: 'Fazenda Teste' })
   assert.equal(r.status, 201)
   ids.projeto = r.corpo.projeto.id
   assert.deepEqual(await chaves(), [], 'projeto novo')
   assert.equal((await api('admin', 'POST', '/api/cobrancas/itens', { clienteId: ids.cliente, projetoId: ids.projeto, titulo: 'x' })).status, 409, 'avulso antes da operação')
   assert.equal((await api('admin', 'GET', `/api/cobrancas/projeto/${ids.projeto}`)).corpo.cobravel, false)
-  const contrato = await prisma.contrato.create({ data: { projetoId: ids.projeto, clienteId: ids.cliente, tipoContrato: 'Fixo', valorTotal: 100 } })
+  await prisma.projeto.update({ where: { id: ids.projeto }, data: { etapaPipeline: 'OPERACIONAL' } })
+  assert.equal((await chaves()).length, 7, 'sem contrato')
+  assert.equal((await api('admin', 'GET', `/api/cobrancas/projeto/${ids.projeto}`)).corpo.cobravel, true)
+  await prisma.contrato.create({ data: { projetoId: ids.projeto, clienteId: ids.cliente, tipoContrato: 'Fixo', valorTotal: 100 } })
   await prisma.projeto.update({ where: { id: ids.projeto }, data: { etapaPipeline: 'EM_EXECUCAO' } })
-  assert.deepEqual(await chaves(), [], 'contrato aguardando assinatura')
-  await prisma.contrato.update({ where: { id: contrato.id }, data: { statusContrato: 'ASSINADO' } })
-  assert.equal((await chaves()).length, 7)
+  assert.equal((await chaves()).length, 7, 'contrato aguardando assinatura')
   const aviso = async quem => (await api(quem, 'GET', '/api/revisao-adm')).corpo.itens.find(i => i.id === `cobrar-${ids.cliente}`)
   assert.match((await aviso('admin')).titulo, /Faltam 7 itens de João Teste/)
   assert.equal(await aviso('gestor'), undefined)

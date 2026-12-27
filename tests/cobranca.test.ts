@@ -6,7 +6,7 @@ const agora = new Date('2026-12-27T15:00:00Z')
 const dias = (n: number) => new Date(agora.getTime() - n * 86_400_000)
 const cfg = lerConfig(null)
 const projeto = (p: Partial<ProjetoCobranca> = {}): ProjetoCobranca => ({
-  id: 'p1', codigo: 'PRJ-1', tipoServico: 'Ambiental', imovelNome: 'Fazenda Boa', car: null, etapaPipeline: 'OPERACIONAL', contratoAssinado: true, protocolado: false, emAcompanhamento: false, licenciado: false,
+  id: 'p1', codigo: 'PRJ-1', tipoServico: 'Ambiental', imovelNome: 'Fazenda Boa', car: null, etapaPipeline: 'OPERACIONAL', protocolado: false, emAcompanhamento: false, licenciado: false,
   criadoEm: dias(100), servicos: [], documentos: [], tarefas: [], acoes: [], itensCredito: [], ...p,
 })
 const cliente = (projetos: ProjetoCobranca[], c: Partial<ClienteCobranca> = {}): ClienteCobranca =>
@@ -45,12 +45,11 @@ test('documento do cliente vale para todos os projetos, mesmo vindo de um conclu
   assert.ok(!chaves(c).includes('cliente:RG'))
 })
 
-test('antes da operação, ou sem contrato assinado, nada é cobrado', () => {
+test('antes da operação nada é cobrado', () => {
   const tudo = { acoes: [{ id: 'a', descricao: 'x', prazo: null }], tarefas: [{ id: 't', aguardandoCliente: 'y' }] }
   const manual = [guardada('manual:1', {}), guardada('manual:2', { projetoId: 'p1' })]
   for (const p of [
     ...['SOLICITACAO', 'EM_ANALISE_RAPIDA', 'ANALISE_CONCLUIDA', 'AGUARDANDO_CONTRATO', 'AGUARDANDO_SINAL', 'CANCELADO'].map(etapaPipeline => ({ etapaPipeline })),
-    { contratoAssinado: false }, { contratoAssinado: false, etapaPipeline: 'EM_EXECUCAO' },
   ]) assert.deepEqual(chaves(cliente([projeto({ ...tudo, ...p })], { solicitacoes: manual })), [], JSON.stringify(p))
   assert.equal(chaves(cliente([projeto({ etapaPipeline: 'EM_EXECUCAO' })], { solicitacoes: manual })).length, 9)
 })
