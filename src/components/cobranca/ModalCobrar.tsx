@@ -5,29 +5,33 @@ import Link from 'next/link'
 import { toast } from 'sonner'
 import { Copy, Loader2, MessageCircle, X } from 'lucide-react'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
-import { montarMensagem, type ConfigCobranca } from '@/lib/cobranca'
+import { montarMensagem, prazoDaMensagem, type ConfigCobranca } from '@/lib/cobranca'
 import { linkWhatsapp, mascararWhatsapp } from '@/lib/whatsapp'
 import { formatDate, hojeISO } from '@/lib/utils'
 
 const LINK_LONGO = 4000 // acima disso alguns aparelhos cortam o texto
 
 // Confere, dá o OK e abre o WhatsApp com o texto pronto. O registro só acontece depois do "Enviei".
-export function ModalCobrar({ cliente: c, config, remetente, onFechar, onEnviada }: {
-  cliente: any; config: ConfigCobranca; remetente: string; onFechar: () => void; onEnviada: () => void
+export function ModalCobrar({ cliente: c, somente, config, remetente, onFechar, onEnviada }: {
+  cliente: any; somente?: string[]; config: ConfigCobranca; remetente: string; onFechar: () => void; onEnviada: () => void
 }) {
   useLockBodyScroll(true)
-  // Sugere o que está na hora de cobrar; se tudo já foi cobrado, o ADM pediu para insistir
+  // `somente`: pedido pontual, já vem só ele marcado. Senão, sugere o que está na hora de cobrar; se tudo já foi cobrado, o ADM pediu para insistir
   const [marcados, setMarcados] = useState<Set<string>>(() => {
+    if (somente) return new Set(somente)
     const hoje = c.itens.filter((i: any) => i.cobrarHoje)
     return new Set((hoje.length ? hoje : c.itens).map((i: any) => i.chave))
   })
+  // O pedido pontual aparece em primeiro, sem precisar rolar a lista
+  const opcoes = somente ? [...c.itens].sort((a: any, b: any) => Number(somente.includes(b.chave)) - Number(somente.includes(a.chave))) : c.itens
   const [editado, setEditado] = useState<string | null>(null)
   const [abriu, setAbriu] = useState(false)
   const [salvando, setSalvando] = useState(false)
 
   const gerado = useMemo(() => {
-    const prazo = new Date(Date.parse(hojeISO()) + config.prazoDias * 86_400_000).toISOString().slice(0, 10)
-    return montarMensagem(config.mensagem, c.itens.filter((i: any) => marcados.has(i.chave)), {
+    const itens = c.itens.filter((i: any) => marcados.has(i.chave))
+    const prazo = prazoDaMensagem(itens, hojeISO(), config.prazoDias)
+    return montarMensagem(config.mensagem, itens, {
       nome: c.whatsappContato || c.nome, remetente, consultoria: config.consultoria, prazo: formatDate(prazo),
     })
   }, [marcados, c, config, remetente])
@@ -95,7 +99,7 @@ export function ModalCobrar({ cliente: c, config, remetente, onFechar, onEnviada
               <fieldset>
                 <legend className="mb-1 text-sm font-medium text-gray-700">O que cobrar</legend>
                 <div className="max-h-48 space-y-1 overflow-y-auto">
-                  {c.itens.map((i: any) => (
+                  {opcoes.map((i: any) => (
                     <label key={i.chave} className="flex cursor-pointer items-start gap-2 rounded-lg px-2 py-1.5 text-sm text-gray-800 hover:bg-gray-50">
                       <input type="checkbox" checked={marcados.has(i.chave)} onChange={() => alternar(i.chave)} className="mt-0.5 h-4 w-4 accent-green-600" />
                       <span>{i.titulo} <span className="text-xs text-gray-500">· {i.grupo}{!i.cobrarHoje && ` · cobrado em ${formatDate(i.ultimaCobranca)}`}</span></span>

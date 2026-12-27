@@ -70,6 +70,8 @@ test('só cobra com contrato assinado e projeto em operação; o aviso é só do
   assert.equal(r.status, 201)
   ids.projeto = r.corpo.projeto.id
   assert.deepEqual(await chaves(), [], 'projeto novo')
+  assert.equal((await api('admin', 'POST', '/api/cobrancas/itens', { clienteId: ids.cliente, projetoId: ids.projeto, titulo: 'x' })).status, 409, 'avulso antes da operação')
+  assert.equal((await api('admin', 'GET', `/api/cobrancas/projeto/${ids.projeto}`)).corpo.cobravel, false)
   const contrato = await prisma.contrato.create({ data: { projetoId: ids.projeto, clienteId: ids.cliente, tipoContrato: 'Fixo', valorTotal: 100 } })
   await prisma.projeto.update({ where: { id: ids.projeto }, data: { etapaPipeline: 'EM_EXECUCAO' } })
   assert.deepEqual(await chaves(), [], 'contrato aguardando assinatura')
@@ -119,8 +121,17 @@ test('recebido, dispensado (com motivo) e desfazer', async () => {
 test('pedido avulso não aceita projeto de outro cliente', async () => {
   const outro = await prisma.cliente.create({ data: { nome: 'Outro', cpfCnpj: `out-${marca}` } })
   assert.equal((await api('admin', 'POST', '/api/cobrancas/itens', { clienteId: outro.id, projetoId: ids.projeto, titulo: 'x' })).status, 400)
-  assert.equal((await api('admin', 'POST', '/api/cobrancas/itens', { clienteId: ids.cliente, titulo: 'Foto da placa' })).status, 201)
-  assert.ok((await cobranca()).itens.some(i => i.titulo === 'Foto da placa'))
+  assert.equal((await api('admin', 'POST', '/api/cobrancas/itens', { clienteId: ids.cliente, titulo: 'x' })).status, 400, 'sem processo')
+  const novo = { clienteId: ids.cliente, projetoId: ids.projeto, titulo: 'Foto da placa', prazo: new Date(Date.now() + 9 * 86_400_000).toISOString().slice(0, 10) }
+  assert.equal((await api('gestor', 'POST', '/api/cobrancas/itens', novo)).status, 403)
+  assert.equal((await api('admin', 'POST', '/api/cobrancas/itens', novo)).status, 201)
+  const item = (await cobranca()).itens.find(i => i.titulo === 'Foto da placa')
+  assert.equal(item.grupo, 'Fazenda Teste'); assert.equal(item.prazo.slice(0, 10), novo.prazo)
+  assert.equal((await api('gestor', 'GET', `/api/cobrancas/projeto/${ids.projeto}`)).status, 403)
+  const doProjeto = (await api('admin', 'GET', `/api/cobrancas/projeto/${ids.projeto}`)).corpo
+  assert.ok(doProjeto.cobravel && doProjeto.historico.length === 1 && doProjeto.cliente.itens.some(i => i.titulo === 'Foto da placa'))
+  const { processos } = (await api('admin', 'GET', '/api/cobrancas/itens')).corpo
+  assert.ok(processos.some(p => p.id === ids.projeto && p.cliente.id === ids.cliente))
 })
 
 test('serviço contratado: gera tarefas ao entrar no Operacional e pede o documento extra', async () => {

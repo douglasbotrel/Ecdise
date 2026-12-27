@@ -269,7 +269,22 @@ export function itensPendentes(c: ClienteCobranca, extrasPorServico: Map<string,
 // Número do dia no calendário de São Paulo (UTC-3), para contar o intervalo em dias inteiros
 const diaBR = (d: Date) => Math.floor((d.getTime() - 3 * 3_600_000) / DIA)
 
+/** O que interessa a um processo: o que é dele, os documentos pessoais e os do mesmo imóvel. */
+export function itensDoProjeto(itens: ItemCobranca[], p: { id: string; codigo: string; imovelNome: string | null }): ItemCobranca[] {
+  const imovel = slug(p.imovelNome?.trim() || `Projeto ${p.codigo}`)
+  return itens.filter(i => i.projetoId === p.id || i.chave.startsWith('cliente:') || (i.chave.startsWith('imovel:') && slug(i.grupo) === imovel))
+}
+
 // ── Mensagem ───────────────────────────────────────────────────
+
+/** Prazo escrito na mensagem: o padrão, ou o do pedido avulso quando for antes (ou quando só houver pedidos com prazo próprio). */
+export function prazoDaMensagem(itens: { origem: string; prazo: Date | string | null }[], hoje: string, prazoDias: number): string {
+  const padrao = new Date(Date.parse(hoje) + prazoDias * DIA).toISOString().slice(0, 10)
+  const proprios = itens.filter(i => i.origem === 'MANUAL' && i.prazo).map(i => new Date(i.prazo!).toISOString().slice(0, 10))
+  const primeiro = proprios.filter(d => d >= hoje).sort()[0]
+  if (!primeiro) return padrao
+  return proprios.length === itens.length || primeiro < padrao ? primeiro : padrao
+}
 
 export type DadosMensagem = {
   nome: string          // quem recebe

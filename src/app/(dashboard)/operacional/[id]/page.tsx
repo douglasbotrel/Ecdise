@@ -18,6 +18,7 @@ import { confirmar, pedirTexto } from '@/components/ui/dialogo'
 import SenhaRevelavel from '@/components/SenhaRevelavel'
 import { urlLembrada } from '@/hooks/useFiltrosNaUrl'
 import NoteEditor from './NoteEditor'
+import { CobrancasProjeto } from '@/components/cobranca/CobrancasProjeto'
 import { AguardandoCliente } from '@/components/cobranca/AguardandoCliente'
 import TituloEditor from './TituloEditor'
 import { ModalLicenca } from '@/components/modals/ModalLicenca'
@@ -1448,6 +1449,8 @@ export default function ProjetoDetalhe() {
           )}
         </div>
       )}
+
+      {souAdmin && <CobrancasProjeto projetoId={projeto.id} versao={projeto} />}
 
       {/* ── Credenciais de Sistemas (SIGLA / CTF) ──────────── */}
       {(() => {

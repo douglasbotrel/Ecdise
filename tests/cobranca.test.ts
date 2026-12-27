@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { itensPendentes, lerConfig, lerExtras, montarMensagem, type ClienteCobranca, type ProjetoCobranca } from '../src/lib/cobranca.ts'
+import { itensDoProjeto, itensPendentes, lerConfig, lerExtras, montarMensagem, prazoDaMensagem, type ClienteCobranca, type ProjetoCobranca } from '../src/lib/cobranca.ts'
 
 const agora = new Date('2026-12-27T15:00:00Z')
 const dias = (n: number) => new Date(agora.getTime() - n * 86_400_000)
@@ -112,4 +112,22 @@ test('mensagem: numerada, separada por imóvel, assinada; texto do item não vir
     { titulo: 'CPF', instrucao: '', grupo: 'Seus documentos' }, { titulo: 'CCIR {prazo}', instrucao: 'atualizado', grupo: 'Fazenda Boa' },
   ], { nome: 'João Silva', remetente: 'Ana Lima', consultoria: 'Verde', prazo: '30/12/2026' })
   assert.equal(m, 'João|Ana, da Verde|30/12/2026\n*Seus documentos*\n1. CPF\n\n*Fazenda Boa*\n2. CCIR {prazo} (atualizado)')
+})
+
+test('itens do projeto: os dele, os pessoais e os do mesmo imóvel', () => {
+  const p2 = projeto({ id: 'p2', codigo: 'PRJ-2', imovelNome: 'Outra', acoes: [{ id: 'x', descricao: 'Declaração', prazo: null }] })
+  const itens = itensPendentes(cliente([projeto(), p2]), new Map(), cfg, agora)
+  const r = itensDoProjeto(itens, p2).map(i => i.chave)
+  assert.ok(r.includes('acao:x') && r.includes('cliente:CPF') && r.includes('imovel:p2:CCIR'))
+  assert.ok(!r.some(c => c.startsWith('imovel:p1:')))
+})
+
+test('prazo da mensagem: respeita o do pedido avulso', () => {
+  const m = (prazo: string | null, origem = 'MANUAL') => ({ origem, prazo })
+  assert.equal(prazoDaMensagem([m(null)], '2026-12-27', 5), '2027-01-01')
+  assert.equal(prazoDaMensagem([m('2027-01-20')], '2026-12-27', 5), '2027-01-20')
+  assert.equal(prazoDaMensagem([m('2027-01-20'), m(null)], '2026-12-27', 5), '2027-01-01')
+  assert.equal(prazoDaMensagem([m('2026-12-29'), m(null)], '2026-12-27', 5), '2026-12-29')
+  assert.equal(prazoDaMensagem([m('2026-12-01')], '2026-12-27', 5), '2027-01-01')
+  assert.equal(prazoDaMensagem([m('2026-12-28', 'ORGAO')], '2026-12-27', 5), '2027-01-01')
 })

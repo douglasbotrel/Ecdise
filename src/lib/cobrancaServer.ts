@@ -1,5 +1,6 @@
 // Busca no banco o que lib/cobranca precisa para calcular o que falta de cada cliente.
 import { NextResponse } from 'next/server'
+import type { Prisma } from '@prisma/client'
 import { prisma } from './prisma'
 import { getCurrentUser, type JWTPayload } from './auth'
 import { lerListaJson } from './tarefasPadrao'
@@ -18,6 +19,15 @@ export async function lerConfigCobranca(): Promise<ConfigCobranca> {
   let valor: unknown = null
   try { valor = JSON.parse(c?.valor || 'null') } catch {}
   return lerConfig(valor)
+}
+
+// Mesma regra de lib/cobranca (podeCobrar), para consultar no banco
+export const PROJETO_COBRAVEL: Prisma.ProjetoWhereInput = {
+  excluido: false, cliente: { ativo: true },
+  OR: [
+    { etapaPipeline: 'CONCLUIDO' },
+    { etapaPipeline: { in: ['OPERACIONAL', 'EM_EXECUCAO'] }, contrato: { statusContrato: { in: CONTRATO_ASSINADO } } },
+  ],
 }
 
 export type ClientePendente = {

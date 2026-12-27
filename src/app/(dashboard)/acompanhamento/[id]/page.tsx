@@ -19,6 +19,7 @@ import { agruparPorProcesso, categoriaPendencia, textoPrazo, type CategoriaPende
 import { ModalEditarPendencia } from '@/components/modals/ModalEditarPendencia'
 import { ModalLicenca } from '@/components/modals/ModalLicenca'
 import { CartaoLicencas } from '@/components/CartaoLicencas'
+import { CobrancasProjeto } from '@/components/cobranca/CobrancasProjeto'
 import { ArquivosProjeto } from '@/components/ArquivosProjeto'
 import ExcluirProjetoButton from '@/components/ExcluirProjetoButton'
 
@@ -845,6 +846,8 @@ export default function AcompanhamentoDetalhe() {
           </button>
         )}
       </section>
+
+      {souAdmin && <CobrancasProjeto projetoId={projeto.id} versao={projeto} />}
 
       {/* CAR — linha própria */}
       {projeto.car && (
