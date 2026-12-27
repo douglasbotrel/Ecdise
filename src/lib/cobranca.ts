@@ -102,7 +102,7 @@ const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 
 export type ProjetoCobranca = {
   id: string; codigo: string; tipoServico: string; imovelNome: string | null; car: string | null
-  etapaPipeline: string; contratoAssinado: boolean; protocolado: boolean; criadoEm: Date
+  etapaPipeline: string; contratoAssinado: boolean; protocolado: boolean; emAcompanhamento: boolean; licenciado: boolean; criadoEm: Date
   servicos: string[]
   documentos: { categoria: string | null; criadoEm: Date }[]
   tarefas: { id: string; aguardandoCliente: string }[]
@@ -139,11 +139,14 @@ export type ItemCobranca = {
 const DIA = 86_400_000
 export const CONTRATO_ASSINADO = ['ASSINADO', 'ATIVO', 'FINALIZADO']
 
+/** Licença emitida encerra a cobrança, salvo se outro protocolo do projeto ainda aguarda a dele. */
+export const jaLicenciado = (licencas: number, protocolos: number) => licencas > 0 && protocolos <= licencas
+
 // Regra do ADM (dez/2026): só se cobra cliente com contrato assinado e projeto em operação.
 // Antes disso (solicitação, análise, contrato, sinal) nada é pedido.
-const emOperacao = (p: ProjetoCobranca) => p.contratoAssinado && ['OPERACIONAL', 'EM_EXECUCAO'].includes(p.etapaPipeline)
-// Já saiu da operação e está no órgão: só o que o órgão exigir (inclui processos importados, sem contrato no sistema)
-const noOrgao = (p: ProjetoCobranca) => p.etapaPipeline === 'CONCLUIDO'
+const emOperacao = (p: ProjetoCobranca) => !p.licenciado && p.contratoAssinado && ['OPERACIONAL', 'EM_EXECUCAO'].includes(p.etapaPipeline)
+// Já saiu da operação e está em Acompanhamento, sem licença: só o que o órgão exigir (inclui processos importados, sem contrato no sistema)
+const noOrgao = (p: ProjetoCobranca) => !p.licenciado && p.emAcompanhamento && p.etapaPipeline === 'CONCLUIDO'
 const podeCobrar = (p: ProjetoCobranca) => emOperacao(p) || noOrgao(p)
 
 export const GRUPO_CLIENTE = 'Seus documentos'

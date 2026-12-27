@@ -76,7 +76,7 @@ export default function CobrancasPage() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-gray-900">Cobranças</h1>
-          <p className="mt-1 text-sm text-gray-500">Clientes com contrato assinado e projeto em operação. Nada é enviado sem o seu OK.</p>
+          <p className="mt-1 text-sm text-gray-500">Projetos em operação ou acompanhamento, sem licença emitida. Nada é enviado sem o seu OK.</p>
         </div>
         <button onClick={() => setNova({})} className="inline-flex items-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700"><Plus className="h-4 w-4" /> Nova cobrança</button>
       </div>

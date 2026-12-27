@@ -3,7 +3,7 @@ import { randomUUID } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { responderErro } from '@/lib/erroApi'
 import { recusarImpossiveis } from '@/lib/valoresServer'
-import { clientesPendentes, exigirAdmin, lerConfigCobranca, PROJETO_COBRAVEL } from '@/lib/cobrancaServer'
+import { clientesPendentes, exigirAdmin, lerConfigCobranca, projetosCobraveis } from '@/lib/cobrancaServer'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,11 +12,7 @@ export async function GET() {
   const user = await exigirAdmin()
   if (user instanceof NextResponse) return user
   try {
-    const processos = await prisma.projeto.findMany({
-      where: PROJETO_COBRAVEL, orderBy: [{ cliente: { nome: 'asc' } }, { criadoEm: 'desc' }],
-      select: { id: true, codigo: true, imovelNome: true, tipoServico: true, cliente: { select: { id: true, nome: true } } },
-    })
-    return NextResponse.json({ processos })
+    return NextResponse.json({ processos: await projetosCobraveis() })
   } catch (e) {
     return responderErro('GET /api/cobrancas/itens', e, user)
   }
@@ -38,8 +34,8 @@ export async function POST(request: NextRequest) {
     if (!(await prisma.projeto.count({ where: { id: String(b.projetoId), clienteId: cliente.id, excluido: false } }))) {
       return NextResponse.json({ error: 'Este projeto não é do cliente' }, { status: 400 })
     }
-    if (!(await prisma.projeto.count({ where: { id: String(b.projetoId), ...PROJETO_COBRAVEL } }))) {
-      return NextResponse.json({ error: 'Só se cobra com contrato assinado e projeto em operação' }, { status: 409 })
+    if (!(await projetosCobraveis(String(b.projetoId))).length) {
+      return NextResponse.json({ error: 'Só para projeto em operação (contrato assinado) ou em acompanhamento, sem licença emitida' }, { status: 409 })
     }
     if (b.prazo && Number.isNaN(Date.parse(b.prazo))) return NextResponse.json({ error: 'Prazo inválido' }, { status: 400 })
     const item = await prisma.solicitacaoCliente.create({

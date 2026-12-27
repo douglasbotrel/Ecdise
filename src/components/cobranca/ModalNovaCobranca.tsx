@@ -69,7 +69,7 @@ export function ModalNovaCobranca({ clienteId = '', projetoId = '', onFechar, on
         </div>
         {erro ? <p role="alert" className="p-5 text-sm text-red-600">{erro}</p>
           : !processos ? <div className="flex justify-center p-10"><Loader2 className="h-6 w-6 animate-spin text-green-600" /></div>
-          : processos.length === 0 ? <p className="p-5 text-sm text-gray-600">Nenhum processo com contrato assinado e em operação.</p>
+          : processos.length === 0 ? <p className="p-5 text-sm text-gray-600">Nenhum projeto em operação ou acompanhamento no momento.</p>
           : (
             <>
               <div className="space-y-4 p-5">

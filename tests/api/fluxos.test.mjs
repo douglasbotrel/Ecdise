@@ -170,6 +170,22 @@ test('exigência do órgão marcada "depende do cliente" entra; a outra não', a
   assert.deepEqual(titulos, ['Declaração assinada'])
 })
 
+test('licença emitida em todos os protocolos encerra a cobrança e impede pedido novo', async () => {
+  const pedir = () => api('admin', 'POST', '/api/cobrancas/itens', { clienteId: ids.cliente, projetoId: ids.projeto, titulo: 'Outro pedido' })
+  const oferecido = async () => (await api('admin', 'GET', '/api/cobrancas/itens')).corpo.processos.some(p => p.id === ids.projeto)
+  const licenca = n => prisma.licenca.create({ data: { projetoId: ids.projeto, numero: `${n}-${marca}`, dataEmissao: new Date() } })
+  await licenca(1)
+  assert.equal((await pedir()).status, 201, 'um dos dois protocolos ainda aguarda')
+  await licenca(2)
+  assert.equal((await pedir()).status, 409)
+  assert.equal(await oferecido(), false)
+  assert.deepEqual(await chaves(), [])
+  const p = (await api('admin', 'GET', `/api/cobrancas/projeto/${ids.projeto}`)).corpo
+  assert.ok(p.licenciado && !p.cobravel)
+  await prisma.licenca.deleteMany({ where: { projetoId: ids.projeto } })
+  assert.equal(await oferecido(), true)
+})
+
 test('arquivo de pasta restrita é negado a quem não tem o módulo', async () => {
   const d = await prisma.documento.create({ data: { nome: 'c.pdf', url: '/x', driveFileId: 'simulado', categoria: 'CONTRATO', projetoId: ids.projeto } })
   assert.equal((await api('tecnico', 'GET', `/api/arquivos/${d.id}`)).status, 403)

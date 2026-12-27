@@ -1,12 +1,12 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { itensDoProjeto, itensPendentes, lerConfig, lerExtras, montarMensagem, prazoDaMensagem, type ClienteCobranca, type ProjetoCobranca } from '../src/lib/cobranca.ts'
+import { itensDoProjeto, itensPendentes, jaLicenciado, lerConfig, lerExtras, montarMensagem, prazoDaMensagem, type ClienteCobranca, type ProjetoCobranca } from '../src/lib/cobranca.ts'
 
 const agora = new Date('2026-12-27T15:00:00Z')
 const dias = (n: number) => new Date(agora.getTime() - n * 86_400_000)
 const cfg = lerConfig(null)
 const projeto = (p: Partial<ProjetoCobranca> = {}): ProjetoCobranca => ({
-  id: 'p1', codigo: 'PRJ-1', tipoServico: 'Ambiental', imovelNome: 'Fazenda Boa', car: null, etapaPipeline: 'OPERACIONAL', contratoAssinado: true, protocolado: false,
+  id: 'p1', codigo: 'PRJ-1', tipoServico: 'Ambiental', imovelNome: 'Fazenda Boa', car: null, etapaPipeline: 'OPERACIONAL', contratoAssinado: true, protocolado: false, emAcompanhamento: false, licenciado: false,
   criadoEm: dias(100), servicos: [], documentos: [], tarefas: [], acoes: [], itensCredito: [], ...p,
 })
 const cliente = (projetos: ProjetoCobranca[], c: Partial<ClienteCobranca> = {}): ClienteCobranca =>
@@ -55,6 +55,19 @@ test('antes da operação, ou sem contrato assinado, nada é cobrado', () => {
   assert.equal(chaves(cliente([projeto({ etapaPipeline: 'EM_EXECUCAO' })], { solicitacoes: manual })).length, 9)
 })
 
+test('licença emitida, ou concluído fora do acompanhamento, encerra a cobrança', () => {
+  const tudo = { acoes: [{ id: 'a', descricao: 'x', prazo: null }], tarefas: [{ id: 't', aguardandoCliente: 'y' }] }
+  const manual = [guardada('manual:2', { projetoId: 'p1' })]
+  for (const p of [{ licenciado: true }, { licenciado: true, emAcompanhamento: true, etapaPipeline: 'CONCLUIDO' }, { etapaPipeline: 'CONCLUIDO' }]) {
+    assert.deepEqual(chaves(cliente([projeto({ ...tudo, ...p })], { solicitacoes: manual })), [], JSON.stringify(p))
+  }
+  assert.deepEqual(chaves(cliente([projeto({ ...tudo, emAcompanhamento: true, etapaPipeline: 'CONCLUIDO' })], { solicitacoes: manual })), ['acao:a', 'manual:2'])
+  assert.equal(jaLicenciado(0, 0), false)
+  assert.equal(jaLicenciado(1, 0), true)
+  assert.equal(jaLicenciado(1, 1), true)
+  assert.equal(jaLicenciado(1, 2), false, 'o segundo protocolo ainda aguarda')
+})
+
 test('projeto ainda em negociação não aumenta a cobrança de quem já está em operação', () => {
   assert.equal(chaves(cliente([projeto(), projeto({ id: 'p2', imovelNome: 'Outra', etapaPipeline: 'SOLICITACAO' })])).length, 7)
 })
@@ -66,7 +79,7 @@ test('protocolado, concluído, cancelado e Crédito Rural não pedem a lista mí
 })
 
 test('exigência do órgão é cobrada mesmo com o projeto em acompanhamento; tarefa e crédito também entram', () => {
-  assert.deepEqual(chaves(cliente([projeto({ etapaPipeline: 'CONCLUIDO', protocolado: true, acoes: [{ id: 'a1', descricao: 'Enviar mapa', prazo: null }] })])), ['acao:a1'])
+  assert.deepEqual(chaves(cliente([projeto({ etapaPipeline: 'CONCLUIDO', emAcompanhamento: true, protocolado: true, acoes: [{ id: 'a1', descricao: 'Enviar mapa', prazo: null }] })])), ['acao:a1'])
   const credito = projeto({
     tipoServico: 'Crédito Rural', tarefas: [{ id: 't1', aguardandoCliente: 'Foto do poço' }],
     itensCredito: [

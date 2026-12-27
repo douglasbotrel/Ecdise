@@ -1,10 +1,9 @@
 // Busca no banco o que lib/cobranca precisa para calcular o que falta de cada cliente.
 import { NextResponse } from 'next/server'
-import type { Prisma } from '@prisma/client'
 import { prisma } from './prisma'
 import { getCurrentUser, type JWTPayload } from './auth'
 import { lerListaJson } from './tarefasPadrao'
-import { CONTRATO_ASSINADO, itensPendentes, lerConfig, lerExtras, type ConfigCobranca, type ItemCobranca } from './cobranca'
+import { CONTRATO_ASSINADO, itensPendentes, jaLicenciado, lerConfig, lerExtras, type ConfigCobranca, type ItemCobranca } from './cobranca'
 
 // Decisão do cliente (dez/2026): só o ADMIN cobra. Gestor Geral não entra.
 export async function exigirAdmin(): Promise<JWTPayload | NextResponse> {
@@ -22,12 +21,22 @@ export async function lerConfigCobranca(): Promise<ConfigCobranca> {
 }
 
 // Mesma regra de lib/cobranca (podeCobrar), para consultar no banco
-export const PROJETO_COBRAVEL: Prisma.ProjetoWhereInput = {
-  excluido: false, cliente: { ativo: true },
-  OR: [
-    { etapaPipeline: 'CONCLUIDO' },
-    { etapaPipeline: { in: ['OPERACIONAL', 'EM_EXECUCAO'] }, contrato: { statusContrato: { in: CONTRATO_ASSINADO } } },
-  ],
+export async function projetosCobraveis(projetoId?: string) {
+  const projetos = await prisma.projeto.findMany({
+    where: {
+      ...(projetoId && { id: projetoId }), excluido: false, cliente: { ativo: true },
+      OR: [
+        { etapaPipeline: 'CONCLUIDO', emAcompanhamento: true },
+        { etapaPipeline: { in: ['OPERACIONAL', 'EM_EXECUCAO'] }, contrato: { statusContrato: { in: CONTRATO_ASSINADO } } },
+      ],
+    },
+    orderBy: [{ cliente: { nome: 'asc' } }, { criadoEm: 'desc' }],
+    select: {
+      id: true, codigo: true, imovelNome: true, tipoServico: true, cliente: { select: { id: true, nome: true } },
+      _count: { select: { licencas: true, processos: true } },
+    },
+  })
+  return projetos.filter(p => !jaLicenciado(p._count.licencas, p._count.processos)).map(({ _count, ...p }) => p)
 }
 
 export type ClientePendente = {
@@ -50,10 +59,10 @@ export async function clientesPendentes(cfg: ConfigCobranca, clienteId?: string)
         projetos: {
           where: { excluido: false },
           select: {
-            id: true, codigo: true, tipoServico: true, imovelNome: true, car: true, etapaPipeline: true, criadoEm: true,
+            id: true, codigo: true, tipoServico: true, imovelNome: true, car: true, etapaPipeline: true, emAcompanhamento: true, criadoEm: true,
             protocoloData: true, protocoloCodigoOrgao: true, servicosContratados: true,
             contrato: { select: { servicosContratados: true, statusContrato: true } },
-            _count: { select: { processos: true } },
+            _count: { select: { processos: true, licencas: true } },
             documentos: { select: { categoria: true, criadoEm: true } },
             tarefas: { where: { aguardandoCliente: { not: null }, status: { notIn: ['CONCLUIDA', 'CANCELADA'] } }, select: { id: true, aguardandoCliente: true } },
             pendencias: {
@@ -79,6 +88,7 @@ export async function clientesPendentes(cfg: ConfigCobranca, clienteId?: string)
         return {
           ...p,
           contratoAssinado: CONTRATO_ASSINADO.includes(p.contrato?.statusContrato ?? ''),
+          licenciado: jaLicenciado(p._count.licencas, p._count.processos),
           protocolado: !!p.protocoloData || !!p.protocoloCodigoOrgao || p._count.processos > 0,
           servicos: contratados.length ? contratados : lerListaJson(p.contrato?.servicosContratados),
           tarefas: p.tarefas.map(t => ({ id: t.id, aguardandoCliente: t.aguardandoCliente! })),

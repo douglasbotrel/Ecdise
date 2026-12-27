@@ -29,7 +29,7 @@ export function CobrancasProjeto({ projetoId, versao }: { projetoId: string; ver
 
   if (erro) return <p role="alert" className="rounded-2xl border border-gray-100 bg-white p-4 text-sm text-red-600">{erro}</p>
   if (!dados) return null
-  const { cliente, cobravel, historico } = dados
+  const { cliente, cobravel, licenciado, historico } = dados
   const paraHoje = cliente.itens.filter((i: any) => i.cobrarHoje).length
 
   return (
@@ -38,7 +38,8 @@ export function CobrancasProjeto({ projetoId, versao }: { projetoId: string; ver
         <div>
           <h3 id="cobrancas-projeto" className="font-semibold text-gray-900">Cobranças do cliente</h3>
           <p className="text-xs text-gray-500">
-            {!cobravel ? 'Disponível com contrato assinado e projeto em operação.'
+            {licenciado ? 'Licença emitida: não há mais o que cobrar neste processo.'
+              : !cobravel ? 'Disponível com contrato assinado e projeto em operação.'
               : cliente.itens.length === 0 ? 'Nada pendente do cliente neste processo.'
               : `${cliente.itens.length} pendente(s) · ${paraHoje} para cobrar hoje`}
           </p>
