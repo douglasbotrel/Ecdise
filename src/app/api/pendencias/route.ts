@@ -3,7 +3,9 @@ import { prisma } from '@/lib/prisma'
 import { recusarImpossiveis } from '@/lib/valoresServer'
 import { getCurrentUser, type JWTPayload } from '@/lib/auth'
 import { responderErro } from '@/lib/erroApi'
-import { resolverProcessoDaPendencia } from '@/lib/processosServer'
+import { pendenciaParaPasta, resolverProcessoDaPendencia } from '@/lib/processosServer'
+import { renomearPasta } from '@/lib/drive'
+import { chavePastaPendencia, nomePastaPendencia } from '@/lib/drivePastas'
 import { formatDataPura } from '@/lib/utils'
 
 // GET /api/pendencias?projetoId=...
@@ -179,6 +181,13 @@ async function corrigirPendencia(body: any, url: string, user: JWTPayload) {
     where: { id: antes.id },
     data: { numeroPedido, data: new Date(body.data), prazoResposta: new Date(body.prazoResposta) },
   })
+  if (numeroPedido !== antes.numeroPedido) {
+    // A correção vale mesmo se o Drive falhar: a pasta é achada pelo ID, não pelo nome
+    try {
+      const p = await pendenciaParaPasta({ id: antes.id })
+      if (p) await renomearPasta(chavePastaPendencia(p.id), nomePastaPendencia(p))
+    } catch (e) { console.error('[drive] pasta da pendência não renomeada:', e) }
+  }
   const resumo = (p: typeof antes) => `pedido ${p.numeroPedido}, data ${formatDataPura(p.data)}, prazo ${formatDataPura(p.prazoResposta)}`
   await prisma.log.create({
     data: {

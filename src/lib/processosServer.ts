@@ -78,3 +78,12 @@ export async function resolverProcessoDaPendencia(
   if (processos.length > 1) return { erro: 'Este projeto tem mais de um protocolo: escolha a qual a pendência pertence' }
   return { processoId: processos[0]?.id ?? null }
 }
+
+/** O que identifica a pendência no Drive: o número e, se o projeto tem mais de um protocolo, qual é o dela. */
+export async function pendenciaParaPasta(onde: { id: string } | { acoes: { some: { id: string } } }) {
+  const p = await prisma.pendencia.findFirst({
+    where: onde,
+    select: { id: true, numeroPedido: true, processo: { select: { codigoOrgao: true } }, projeto: { select: { _count: { select: { processos: true } } } } },
+  })
+  return p && { id: p.id, numeroPedido: p.numeroPedido, protocolo: p.projeto._count.processos > 1 ? p.processo?.codigoOrgao : null }
+}

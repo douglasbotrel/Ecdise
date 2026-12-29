@@ -198,6 +198,16 @@ export async function garantirPasta(niveis: NivelPasta[]): Promise<string> {
   return pai!
 }
 
+// Acompanha a correção do número da pendência. Sem pasta criada, não há o que fazer.
+export async function renomearPasta(chave: string, nome: string): Promise<void> {
+  const p = await prisma.pastaDrive.findUnique({ where: { chave } })
+  if (!p) return
+  const res = await google(`${API}/files/${p.pastaId}?fields=id`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: nome }),
+  })
+  if (!res.ok && res.status !== 404) throw await falha(res, 'renomear pasta')
+}
+
 // ── Arquivos ───────────────────────────────────────────────────
 
 // Abre um envio em partes e devolve o endereço da sessão no Google

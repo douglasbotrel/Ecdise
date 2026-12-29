@@ -1,5 +1,6 @@
 // Organização das pastas no Drive (sem dependências, para poder testar):
 //   Ecdise / Cliente / PRJ-0012 - Fazenda / Contrato
+//   Ecdise / Cliente / PRJ-0012 - Fazenda / Operacional / Pendências / Pedido 77
 
 export type NivelPasta = { chave: string; nome: string }
 
@@ -41,5 +42,21 @@ export function caminhoPastas(
     { chave: `cliente:${projeto.cliente.id}`, nome: limpar(projeto.cliente.nome) || 'Cliente' },
     { chave: `projeto:${projeto.id}`, nome: limpar([projeto.codigo, projeto.imovelNome].filter(Boolean).join(' - ')) },
     { chave: `projeto:${projeto.id}:${subpasta}`, nome: subpasta },
+  ]
+}
+
+/** Nome da pasta de uma pendência. O protocolo só entra quando o projeto tem mais de um (o número pode repetir). */
+export function nomePastaPendencia(p: { numeroPedido: string; protocolo?: string | null }): string {
+  const nome = `Pedido ${p.numeroPedido}${p.protocolo ? ` (protocolo ${p.protocolo})` : ''}`
+  return limpar(nome.replace(/\s*[\\/]+\s*/g, '-')) // "001/2026" vira "001-2026"
+}
+
+export const chavePastaPendencia = (pendenciaId: string) => `pendencia:${pendenciaId}`
+
+/** Dentro da pasta Operacional do projeto: Pendências / uma pasta por pendência. */
+export function pastasDaPendencia(projetoId: string, p: { id: string; numeroPedido: string; protocolo?: string | null }): NivelPasta[] {
+  return [
+    { chave: `projeto:${projetoId}:Pendências`, nome: 'Pendências' },
+    { chave: chavePastaPendencia(p.id), nome: nomePastaPendencia(p) },
   ]
 }

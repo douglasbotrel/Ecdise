@@ -4,6 +4,7 @@ Os arquivos ficam no Drive da conta escolhida, nesta organização:
 
 ```
 Ecdise / Cliente / PRJ-0012 - Fazenda / Documentos, Contrato, Financeiro, Operacional, Campo, Licenças
+Ecdise / Cliente / PRJ-0012 - Fazenda / Operacional / Pendências / Pedido 77
 ```
 
 As pastas são criadas quando o primeiro arquivo chega. Podem ser renomeadas ou movidas no Drive: o sistema continua encontrando.

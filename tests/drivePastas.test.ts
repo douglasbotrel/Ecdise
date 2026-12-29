@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { caminhoPastas, subpastaDoTipo } from '../src/lib/drivePastas.ts'
+import { caminhoPastas, nomePastaPendencia, pastasDaPendencia, subpastaDoTipo } from '../src/lib/drivePastas.ts'
 
 const projeto = { id: 'p1', codigo: 'PRJ-0012', imovelNome: 'Fazenda A/B', cliente: { id: 'c1', nome: ' Maria  da Silva ' } }
 
@@ -33,4 +33,14 @@ test('licença sem projeto fica na pasta do cliente', () => {
 test('arquivo do operacional sem tarefa vai para Operacional', () => {
   assert.equal(subpastaDoTipo('operacional'), 'Operacional')
   assert.equal(subpastaDoTipo('tarefa'), 'Operacional')
+})
+
+test('pendência: Pendências / uma pasta por número; protocolo só quando informado', () => {
+  const a = pastasDaPendencia('p1', { id: 'x', numeroPedido: '001/2026' })
+  assert.deepEqual(a.map(n => n.nome), ['Pendências', 'Pedido 001-2026'])
+  const b = pastasDaPendencia('p1', { id: 'y', numeroPedido: '001/2026', protocolo: '55/26' })
+  assert.equal(b[1].nome, 'Pedido 001-2026 (protocolo 55-26)')
+  assert.equal(a[0].chave, b[0].chave)
+  assert.notEqual(a[1].chave, b[1].chave)
+  assert.equal(nomePastaPendencia({ numeroPedido: '77' }), 'Pedido 77')
 })

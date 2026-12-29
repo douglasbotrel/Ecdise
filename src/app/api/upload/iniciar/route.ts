@@ -4,7 +4,8 @@ import { prisma } from '@/lib/prisma'
 import { EXTENSOES_PERMITIDAS, extensaoPermitida, motivoAcaoInvalida, motivoSemPermissaoEnvio, tarefaDoProjeto } from '@/lib/arquivos'
 import { subpastaDaCategoria } from '@/lib/categoriasArquivo'
 import { ErroDrive, PARTE_BYTES, abrirEnvio, assinar, conexaoDrive, driveConfigurado, garantirPasta } from '@/lib/drive'
-import { caminhoPastas, subpastaDoTipo } from '@/lib/drivePastas'
+import { caminhoPastas, pastasDaPendencia, subpastaDoTipo } from '@/lib/drivePastas'
+import { pendenciaParaPasta } from '@/lib/processosServer'
 import { responderErro } from '@/lib/erroApi'
 
 const MAXIMO = 100 * 1024 * 1024
@@ -55,7 +56,12 @@ export async function POST(request: NextRequest) {
 
     const mime = String(b.mime || 'application/octet-stream')
     const subpasta = subpastaDaCategoria(categoria) ?? subpastaDoTipo(tipo, categoria)
-    const pastaId = await garantirPasta(caminhoPastas(projeto, subpasta, cliente))
+    const caminho = caminhoPastas(projeto, subpasta, cliente)
+    if (tipo === 'pendencia' && projeto && entidadeId && subpasta === 'Operacional') {
+      const pendencia = await pendenciaParaPasta({ acoes: { some: { id: entidadeId } } })
+      if (pendencia) caminho.push(...pastasDaPendencia(projeto.id, pendencia))
+    }
+    const pastaId = await garantirPasta(caminho)
     const envio: EnvioAssinado = {
       sessao: await abrirEnvio({ nome, mime, tamanho, pastaId }),
       usuarioId: user.id, nome, mime, tamanho, projetoId: projeto?.id ?? null, tipo, categoria,

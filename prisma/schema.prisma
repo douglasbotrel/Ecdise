@@ -727,7 +727,7 @@ model Integracao {
 // Pastas já criadas no Drive. Guardar o ID evita duplicar pastas e
 // continua funcionando se alguém renomear ou mover a pasta por lá.
 model PastaDrive {
-  chave    String   @id // raiz | cliente:<id> | projeto:<id> | projeto:<id>:<subpasta>
+  chave    String   @id // raiz | cliente:<id> | projeto:<id> | projeto:<id>:<subpasta> | pendencia:<id>
   pastaId  String
   criadoEm DateTime @default(now())
 
