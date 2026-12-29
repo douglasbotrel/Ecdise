@@ -8,6 +8,7 @@ const SUBPASTA: Record<string, string> = {
   pagamento: 'Financeiro',
   tarefa: 'Operacional',
   operacional: 'Operacional',
+  pendencia: 'Operacional',
   vistoria: 'Campo',
   campo: 'Campo',
   licenca: 'Licenças',

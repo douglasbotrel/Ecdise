@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
-import { EXTENSOES_PERMITIDAS, extensaoPermitida, motivoSemPermissaoEnvio, tarefaDoProjeto } from '@/lib/arquivos'
+import { EXTENSOES_PERMITIDAS, extensaoPermitida, motivoAcaoInvalida, motivoSemPermissaoEnvio, tarefaDoProjeto } from '@/lib/arquivos'
 import { subpastaDaCategoria } from '@/lib/categoriasArquivo'
 import { ErroDrive, PARTE_BYTES, abrirEnvio, assinar, conexaoDrive, driveConfigurado, garantirPasta } from '@/lib/drive'
 import { caminhoPastas, subpastaDoTipo } from '@/lib/drivePastas'
@@ -46,6 +46,8 @@ export async function POST(request: NextRequest) {
     if (tipo === 'tarefa' && entidadeId && !(await tarefaDoProjeto(entidadeId, projeto?.id ?? null))) {
       return NextResponse.json({ error: 'Tarefa não encontrada neste projeto' }, { status: 400 })
     }
+    const acaoInvalida = tipo === 'pendencia' ? await motivoAcaoInvalida(entidadeId, projeto?.id ?? null) : null
+    if (acaoInvalida) return NextResponse.json({ error: acaoInvalida }, { status: 400 })
     // Licença sem projeto: vai para a pasta do cliente
     const cliente = !projeto && b.clienteId
       ? await prisma.cliente.findUnique({ where: { id: String(b.clienteId) }, select: { id: true, nome: true } })

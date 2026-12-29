@@ -136,7 +136,7 @@ export async function GET(request: NextRequest, { params }: { params: { id: stri
           orderBy: { criadoEm: 'desc' },
           include: {
             acoes: {
-              orderBy: { criadoEm: 'asc' },
+              orderBy: [{ criadoEm: 'asc' }, { id: 'asc' }], // criadas juntas têm a mesma hora
               include: { responsavel: { select: { id: true, nome: true } } }
             }
           }

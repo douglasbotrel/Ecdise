@@ -171,6 +171,40 @@ test('exigência do órgão marcada "depende do cliente" entra; a outra não', a
   assert.deepEqual(titulos, ['Declaração assinada'])
 })
 
+test('taxa anexada à ação da pendência vai na cobrança do cliente', async () => {
+  const acao = await prisma.acaoPendencia.findFirstOrThrow({ where: { descricao: 'Refazer mapa', pendencia: { projetoId: ids.projeto } } })
+  const enviar = async (entidadeId, quem = 'admin') => {
+    const fd = new FormData()
+    fd.append('arquivo', new File(['%PDF-1.4 teste'], 'taxa.pdf', { type: 'application/pdf' }))
+    for (const [k, v] of Object.entries({ projetoId: ids.projeto, tipo: 'pendencia', categoria: 'TAXA', entidadeId })) fd.append(k, v)
+    const res = await fetch(`${BASE}/api/upload`, { method: 'POST', headers: { cookie: sessao[quem] }, body: fd })
+    return { status: res.status, corpo: await res.json() }
+  }
+  assert.equal((await enviar('nao-existe')).status, 400)
+  const doc = await enviar(acao.id)
+  assert.equal(doc.status, 201, JSON.stringify(doc.corpo))
+  const solto = await prisma.documento.create({ data: { nome: 'x.pdf', url: '/x', categoria: 'TAXA', projetoId: ids.projeto } })
+
+  const pedir = corpo => api('gestor', 'POST', '/api/acoes/solicitar', { id: acao.id, pedido: 'Pagamento das taxas', documentoIds: [doc.corpo.documentoId], ...corpo })
+  assert.equal((await pedir({ pedido: ' ' })).status, 400)
+  assert.equal((await pedir({ documentoIds: [solto.id] })).status, 409, 'arquivo de fora da ação')
+  assert.equal((await pedir()).status, 200)
+  const item = async () => (await cobranca()).itens.find(i => i.chave === `acao:${acao.id}`)
+  assert.equal((await item()).titulo, 'Pagamento das taxas')
+  assert.deepEqual((await item()).arquivos.map(a => a.nome), ['taxa.pdf'])
+
+  await api('admin', 'PATCH', '/api/cobrancas/itens', { clienteId: ids.cliente, chave: `acao:${acao.id}`, acao: 'RECEBIDA' })
+  assert.equal(await item(), undefined)
+  assert.equal((await pedir()).status, 200)
+  assert.ok(await item(), 'pedido de novo volta para a cobrança')
+
+  await prisma.acaoPendencia.update({ where: { id: acao.id }, data: { concluida: true } })
+  assert.equal((await pedir()).status, 409)
+  await prisma.pendencia.update({ where: { id: acao.pendenciaId }, data: { status: 'CONCLUIDA' } })
+  assert.equal((await enviar(acao.id)).status, 400, 'pendência concluída é só leitura')
+  await prisma.pendencia.update({ where: { id: acao.pendenciaId }, data: { status: 'ABERTA' } })
+})
+
 test('licença emitida em todos os protocolos encerra a cobrança e impede pedido novo', async () => {
   const pedir = () => api('admin', 'POST', '/api/cobrancas/itens', { clienteId: ids.cliente, projetoId: ids.projeto, titulo: 'Outro pedido' })
   const oferecido = async () => (await api('admin', 'GET', '/api/cobrancas/itens')).corpo.processos.some(p => p.id === ids.projeto)

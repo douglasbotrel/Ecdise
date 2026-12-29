@@ -67,7 +67,10 @@ export async function clientesPendentes(cfg: ConfigCobranca, clienteId?: string)
             tarefas: { where: { aguardandoCliente: { not: null }, status: { notIn: ['CONCLUIDA', 'CANCELADA'] } }, select: { id: true, aguardandoCliente: true } },
             pendencias: {
               where: { status: 'ABERTA' },
-              select: { prazoResposta: true, acoes: { where: { dependeCliente: true, concluida: false }, select: { id: true, descricao: true } } },
+              select: { prazoResposta: true, acoes: { where: { dependeCliente: true, concluida: false }, select: {
+                id: true, descricao: true, pedidoCliente: true,
+                documentos: { where: { enviarCliente: true }, orderBy: { criadoEm: 'asc' }, select: { id: true, nome: true, url: true, categoria: true } },
+              } } },
             },
             itensCredito: { where: { dependeCliente: true }, select: { id: true, titulo: true, status: true, obrigatorio: true, validade: true } },
           },
@@ -91,7 +94,7 @@ export async function clientesPendentes(cfg: ConfigCobranca, clienteId?: string)
           protocolado: !!p.protocoloData || !!p.protocoloCodigoOrgao || p._count.processos > 0,
           servicos: contratados.length ? contratados : lerListaJson(p.contrato?.servicosContratados),
           tarefas: p.tarefas.map(t => ({ id: t.id, aguardandoCliente: t.aguardandoCliente! })),
-          acoes: p.pendencias.flatMap(pd => pd.acoes.map(a => ({ ...a, prazo: pd.prazoResposta }))),
+          acoes: p.pendencias.flatMap(pd => pd.acoes.map(({ documentos, ...a }) => ({ ...a, arquivos: documentos, prazo: pd.prazoResposta }))),
         }
       }),
     }, extras, cfg, agora)

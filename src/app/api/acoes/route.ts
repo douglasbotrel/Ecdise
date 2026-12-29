@@ -37,6 +37,8 @@ export async function PATCH(request: NextRequest) {
         where: { id },
         data: {
           ...(descricao !== undefined && { descricao: String(descricao).trim() }),
+          // Texto novo: o que foi escrito para o cliente antes pode não valer mais
+          ...(descricao !== undefined && String(descricao).trim() !== acaoAtual.descricao && { pedidoCliente: null }),
           ...(responsavelId !== undefined && { responsavelId: responsavelId || null }),
           ...(dependeCliente !== undefined && { dependeCliente: dependeCliente === true }),
         },

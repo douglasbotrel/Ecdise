@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { toast } from 'sonner'
-import { Copy, Loader2, MessageCircle, X } from 'lucide-react'
+import { Copy, Download, Loader2, MessageCircle, Paperclip, X } from 'lucide-react'
 import { useLockBodyScroll } from '@/hooks/useLockBodyScroll'
 import { montarMensagem, prazoDaMensagem, type ConfigCobranca } from '@/lib/cobranca'
 import { linkWhatsapp, mascararWhatsapp } from '@/lib/whatsapp'
@@ -36,6 +36,7 @@ export function ModalCobrar({ cliente: c, somente, config, remetente, onFechar, 
     })
   }, [marcados, c, config, remetente])
   const texto = editado ?? gerado
+  const anexos = c.itens.filter((i: any) => marcados.has(i.chave)).flatMap((i: any) => i.arquivos || [])
   const link = linkWhatsapp(c.whatsapp, texto)
   const pode = marcados.size > 0 && !!texto.trim()
 
@@ -85,7 +86,19 @@ export function ModalCobrar({ cliente: c, somente, config, remetente, onFechar, 
 
         {abriu ? (
           <div className="space-y-4 p-5">
-            <p className="text-sm text-gray-700">Você enviou a mensagem no WhatsApp? O registro guarda a data e evita cobrar de novo antes de {config.intervaloDias} dia(s).</p>
+            {anexos.length > 0 && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3">
+                <p className="mb-2 text-sm font-medium text-amber-900">Falta anexar na conversa: baixe e solte na conversa do WhatsApp, ou use o clipe.</p>
+                <div className="space-y-1">
+                  {anexos.map((a: any) => (
+                    <a key={a.id} href={a.url} download={a.nome} className="flex items-center gap-2 rounded-lg bg-white px-3 py-2 text-sm font-medium text-green-700 hover:bg-green-50">
+                      <Download className="h-4 w-4 flex-shrink-0" /> <span className="truncate">{a.nome}</span>
+                    </a>
+                  ))}
+                </div>
+              </div>
+            )}
+            <p className="text-sm text-gray-700">Você enviou a mensagem{anexos.length > 0 && ' e o anexo'} no WhatsApp? O registro guarda a data e evita cobrar de novo antes de {config.intervaloDias} dia(s).</p>
             <div className="flex flex-col gap-2 sm:flex-row-reverse">
               <button onClick={registrar} disabled={salvando} className="flex items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-green-700 disabled:opacity-50">
                 {salvando && <Loader2 className="h-4 w-4 animate-spin" />} Enviei
@@ -111,6 +124,10 @@ export function ModalCobrar({ cliente: c, somente, config, remetente, onFechar, 
                 <label htmlFor="cobrar-texto" className="mb-1 block text-sm font-medium text-gray-700">Mensagem (pode editar)</label>
                 <textarea id="cobrar-texto" rows={11} value={texto} onChange={e => setEditado(e.target.value)} className="input-field resize-y text-sm" />
               </div>
+              {anexos.length > 0 && (
+                <p className="flex items-start gap-1.5 text-xs text-gray-600"><Paperclip className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
+                  <span>Para anexar: {anexos.map((a: any) => a.nome).join(', ')}. O WhatsApp abre só com o texto; o arquivo fica pronto para baixar no próximo passo.</span></p>
+              )}
               {!config.consultoria && <p className="text-xs text-amber-700">Falta o nome da consultoria na assinatura. Preencha na aba Configurar.</p>}
               {!c.autorizado && <p className="text-xs text-amber-700">Autorização de contato por WhatsApp ainda não registrada. <Link href={`/clientes?editar=${c.id}`} className="underline">Registrar no cadastro</Link></p>}
               {link.length > LINK_LONGO && <p className="text-xs text-amber-700">Mensagem longa: o WhatsApp pode cortar o texto. Desmarque itens ou use “Copiar”.</p>}

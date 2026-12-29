@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
       include: {
         processo: { select: { id: true, tipo: true, codigoOrgao: true } },
         acoes: {
-          orderBy: { criadoEm: 'asc' },
+          orderBy: [{ criadoEm: 'asc' }, { id: 'asc' }], // criadas juntas têm a mesma hora
           include: { responsavel: { select: { id: true, nome: true } } }
         }
       },

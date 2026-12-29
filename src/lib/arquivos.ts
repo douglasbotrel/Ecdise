@@ -19,6 +19,15 @@ export async function tarefaDoProjeto(tarefaId: string, projetoId: string | null
   return (await prisma.tarefa.count({ where: { id: tarefaId, projetoId } })) > 0
 }
 
+// Um arquivo de pendência precisa ser de uma ação aberta do mesmo projeto. Devolve o erro, ou null se pode.
+export async function motivoAcaoInvalida(acaoId: string | null, projetoId: string | null): Promise<string | null> {
+  const acao = acaoId && projetoId
+    ? await prisma.acaoPendencia.findFirst({ where: { id: acaoId, pendencia: { projetoId } }, select: { pendencia: { select: { status: true } } } })
+    : null
+  if (!acao) return 'Ação da pendência não encontrada neste projeto'
+  return acao.pendencia.status === 'CONCLUIDA' ? 'Esta pendência já foi concluída e está disponível apenas para leitura' : null
+}
+
 type DocPasta = { categoria: string | null; uploadadoPor: string | null; projetoId: string | null; tarefaId?: string | null; vistoriaId?: string | null }
 
 // Quem abre um arquivo: quem enviou, quem tem um módulo da pasta dele (o ADMIN tem
@@ -90,6 +99,7 @@ export async function registrarDocumento(d: {
       projetoId: d.projetoId || null,
       tarefaId: d.tipo === 'tarefa' ? d.entidadeId || null : null,
       vistoriaId: d.tipo === 'vistoria' ? d.entidadeId || null : null,
+      acaoPendenciaId: d.tipo === 'pendencia' ? d.entidadeId || null : null,
       uploadadoPor: d.usuarioId,
     },
   })

@@ -285,6 +285,7 @@ model AcaoPendencia {
   descricao     String
   responsavelId String?
   dependeCliente Boolean  @default(false) // entra na lista "A cobrar" do ADM
+  pedidoCliente String?   // texto que o cliente recebe (null = a própria descrição)
   concluida     Boolean   @default(false)
   dataConclusao DateTime?
   criadoEm      DateTime  @default(now())
@@ -293,6 +294,7 @@ model AcaoPendencia {
   pendencia   Pendencia @relation(fields: [pendenciaId], references: [id])
   responsavel Usuario?  @relation("AcaoPendenciaResponsavel", fields: [responsavelId], references: [id])
   planejamentosSemana TarefaSemana[]
+  documentos  Documento[]
 
   @@map("acoes_pendencia")
 }
@@ -522,6 +524,8 @@ model Documento {
   projetoId    String?
   tarefaId     String?
   vistoriaId   String?
+  acaoPendenciaId String? // anexado a uma ação de pendência
+  enviarCliente Boolean @default(false) // vai em anexo na cobrança dessa ação
   uploadadoPor String?
   criadoEm    DateTime @default(now())
 
@@ -530,8 +534,11 @@ model Documento {
   vistoria Vistoria? @relation(fields: [vistoriaId],   references: [id])
   usuario  Usuario?  @relation(fields: [uploadadoPor], references: [id])
 
+  acaoPendencia AcaoPendencia? @relation(fields: [acaoPendenciaId], references: [id], onDelete: SetNull)
+
   itensCredito ItemCredito[]
 
+  @@index([acaoPendenciaId])
   @@map("documentos")
 }
 

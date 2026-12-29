@@ -143,3 +143,14 @@ test('prazo da mensagem: respeita o do pedido avulso', () => {
   assert.equal(prazoDaMensagem([m('2026-12-01')], '2026-12-27', 5), '2027-01-01')
   assert.equal(prazoDaMensagem([m('2026-12-28', 'ORGAO')], '2026-12-27', 5), '2027-01-01')
 })
+
+test('taxa anexada à pendência: usa o texto do pedido, avisa do anexo e leva o arquivo', () => {
+  const taxa = { id: 'd1', nome: 'taxa.pdf', url: '/api/arquivos/d1', categoria: 'TAXA' }
+  const item = (a: object) => itensPendentes(cliente([projeto({ protocolado: true, acoes: [{ id: 'a', descricao: 'Emitir DARE', prazo: null, ...a }] })]), new Map(), cfg, agora)[0]
+  const i = item({ pedidoCliente: 'Pagamento das taxas', arquivos: [taxa] })
+  assert.equal(i.titulo, 'Pagamento das taxas')
+  assert.equal(i.instrucao, 'arquivo em anexo; depois de pagar, envie o comprovante')
+  assert.deepEqual(i.arquivos, [taxa])
+  assert.equal(item({ arquivos: [{ ...taxa, categoria: 'OFICIO' }, taxa] }).instrucao, '2 arquivos em anexo; depois de pagar, envie o comprovante')
+  assert.deepEqual([item({}).titulo, item({}).instrucao], ['Emitir DARE', ''])
+})

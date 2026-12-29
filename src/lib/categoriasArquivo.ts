@@ -68,7 +68,7 @@ export const PASTAS_RESTRITAS = ['Contrato', 'Financeiro', 'Crédito Rural']
 
 // Pasta para onde o envio vai (mesma regra de drivePastas.subpastaDoTipo)
 const PASTA_DO_TIPO: Record<string, string> = {
-  contrato: 'Contrato', pagamento: 'Financeiro', tarefa: 'Operacional', operacional: 'Operacional',
+  contrato: 'Contrato', pagamento: 'Financeiro', tarefa: 'Operacional', operacional: 'Operacional', pendencia: 'Operacional',
   vistoria: 'Campo', campo: 'Campo', licenca: 'Licenças', credito: 'Crédito Rural',
 }
 export function pastaDoEnvio(categoria: string | null | undefined, tipo: string | null | undefined): string {

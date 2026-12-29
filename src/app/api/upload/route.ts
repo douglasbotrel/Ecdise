@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentUser } from '@/lib/auth'
-import { EXTENSOES_PERMITIDAS, extensaoPermitida, motivoSemPermissaoEnvio, registrarDocumento, tarefaDoProjeto } from '@/lib/arquivos'
+import { EXTENSOES_PERMITIDAS, extensaoPermitida, motivoAcaoInvalida, motivoSemPermissaoEnvio, registrarDocumento, tarefaDoProjeto } from '@/lib/arquivos'
 import { prisma } from '@/lib/prisma'
 import path from 'path'
 import { writeFile, mkdir } from 'fs/promises'
@@ -46,6 +46,9 @@ export async function POST(request: NextRequest) {
     if (tipo === 'tarefa' && entidadeId && !(await tarefaDoProjeto(entidadeId, projetoId))) {
       return NextResponse.json({ error: 'Tarefa não encontrada neste projeto' }, { status: 400 })
     }
+
+    const acaoInvalida = tipo === 'pendencia' ? await motivoAcaoInvalida(entidadeId, projetoId) : null
+    if (acaoInvalida) return NextResponse.json({ error: acaoInvalida }, { status: 400 })
 
     // Na Vercel o disco é somente leitura: sem um armazenamento externo não há onde gravar.
     if (process.env.VERCEL) {

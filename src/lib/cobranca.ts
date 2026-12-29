@@ -100,13 +100,16 @@ const slug = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 
 // ── Cálculo do que falta ───────────────────────────────────────
 
+// Arquivo que vai em anexo na mensagem (ex: a taxa que o cliente precisa pagar)
+export type ArquivoCobranca = { id: string; nome: string; url: string; categoria: string | null }
+
 export type ProjetoCobranca = {
   id: string; codigo: string; tipoServico: string; imovelNome: string | null; car: string | null
   etapaPipeline: string; protocolado: boolean; emAcompanhamento: boolean; licenciado: boolean; criadoEm: Date
   servicos: string[]
   documentos: { categoria: string | null; criadoEm: Date }[]
   tarefas: { id: string; aguardandoCliente: string }[]
-  acoes: { id: string; descricao: string; prazo: Date | null }[]
+  acoes: { id: string; descricao: string; prazo: Date | null; pedidoCliente?: string | null; arquivos?: ArquivoCobranca[] }[]
   itensCredito: { id: string; titulo: string; status: string; obrigatorio: boolean; validade: Date | null }[]
 }
 export type SolicitacaoGuardada = {
@@ -131,6 +134,7 @@ export type ItemCobranca = {
   categoria: string | null   // categoria do arquivo; null = marcar como recebido à mão
   vencido: boolean           // já foi entregue, mas passou da validade
   prazo: Date | null
+  arquivos?: ArquivoCobranca[]
   ultimaCobranca: Date | null
   vezesCobrada: number
   cobrarHoje: boolean        // nunca cobrado, ou o intervalo já passou
@@ -151,6 +155,12 @@ const podeCobrar = (p: ProjetoCobranca) => emOperacao(p) || noOrgao(p)
 export const GRUPO_CLIENTE = 'Seus documentos'
 
 export const ehPessoaJuridica = (cpfCnpj: string) => cpfCnpj.replace(/\D/g, '').length === 14
+
+function instrucaoDosAnexos(arquivos: ArquivoCobranca[] = []): string {
+  if (!arquivos.length) return ''
+  const anexo = arquivos.length === 1 ? 'arquivo em anexo' : `${arquivos.length} arquivos em anexo`
+  return arquivos.some(a => a.categoria === 'TAXA') ? `${anexo}; depois de pagar, envie o comprovante` : anexo
+}
 
 const nomeDoProjeto = (p: ProjetoCobranca) => p.imovelNome?.trim() || `Projeto ${p.codigo}`
 
@@ -243,7 +253,7 @@ export function itensPendentes(c: ClienteCobranca, extrasPorServico: Map<string,
     }
     if (!podeCobrar(p)) continue
     for (const a of p.acoes) {
-      incluir({ ...base, chave: `acao:${a.id}`, titulo: a.descricao, instrucao: '', origem: 'ORGAO', categoria: null, prazo: a.prazo })
+      incluir({ ...base, chave: `acao:${a.id}`, titulo: a.pedidoCliente || a.descricao, instrucao: instrucaoDosAnexos(a.arquivos), origem: 'ORGAO', categoria: null, prazo: a.prazo, arquivos: a.arquivos })
     }
     if (!emOperacao(p)) continue
     for (const t of p.tarefas) {

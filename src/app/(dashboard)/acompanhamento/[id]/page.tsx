@@ -20,6 +20,7 @@ import { ModalEditarPendencia } from '@/components/modals/ModalEditarPendencia'
 import { ModalLicenca } from '@/components/modals/ModalLicenca'
 import { CartaoLicencas } from '@/components/CartaoLicencas'
 import { CobrancasProjeto } from '@/components/cobranca/CobrancasProjeto'
+import { ArquivosAcao } from '@/components/ArquivosAcao'
 import { ArquivosProjeto } from '@/components/ArquivosProjeto'
 import ExcluirProjetoButton from '@/components/ExcluirProjetoButton'
 
@@ -105,6 +106,7 @@ export default function AcompanhamentoDetalhe() {
   const [movendoId, setMovendoId] = useState<string | null>(null)
   const [souDirecao, setSouDirecao] = useState(false)
   const [souAdmin, setSouAdmin] = useState(false)
+  const [usuario, setUsuario] = useState<{ id: string; role: string } | null>(null)
   const [pendenciaEditando, setPendenciaEditando] = useState<any>(null)
   const [podeLicencas, setPodeLicencas] = useState(false)
 
@@ -123,6 +125,7 @@ export default function AcompanhamentoDetalhe() {
       .then(d => {
         const u = d.usuario || d
         setSouAdmin(u?.role === 'ADMIN')
+        setUsuario(u?.id ? u : null)
         setSouDirecao(['ADMIN', 'GESTOR_GERAL'].includes(u?.role))
         setPodeLicencas(!!u && (!u.modulos || u.modulos.includes('licencas')))
       })
@@ -218,8 +221,8 @@ export default function AcompanhamentoDetalhe() {
 
   const HOJE_STR = hojeISO()
 
+  // O spinner só aparece na primeira carga: recarregar depois não pode fechar o que está aberto
   const loadProjeto = useCallback(async () => {
-    setLoading(true)
     try {
       const res = await fetch(`/api/projetos/${id}`)
       if (!res.ok) { router.push('/acompanhamento'); return }
@@ -574,6 +577,8 @@ export default function AcompanhamentoDetalhe() {
                           <span className="text-xs text-gray-400">{acao.responsavel.nome}</span>
                         )}
                         {acao.dependeCliente && !acao.concluida && <span className="text-xs font-medium text-blue-700"> Depende do cliente</span>}
+                        <ArquivosAcao projetoId={projeto.id} acao={acao} somenteLeitura={isConcluida} usuario={usuario}
+                          docs={(projeto.documentos || []).filter((d: any) => d.acaoPendenciaId === acao.id)} onAtualizar={loadProjeto} />
                       </div>
                       {!isConcluida && (
                         <button

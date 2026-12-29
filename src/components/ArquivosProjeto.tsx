@@ -9,10 +9,10 @@ import { confirmar } from '@/components/ui/dialogo'
 import { formatDate } from '@/lib/utils'
 
 // Mesma regra da rota de exclusão: quem enviou, ou supervisor para cima
-const PODE_EXCLUIR_QUALQUER = ['SUPERVISOR', 'GESTOR_CAMPO', 'GESTOR_OPERACIONAL', 'GESTOR_ADMINISTRATIVO', 'GESTOR_GERAL', 'ADMIN']
+export const PODE_EXCLUIR_QUALQUER = ['SUPERVISOR', 'GESTOR_CAMPO', 'GESTOR_OPERACIONAL', 'GESTOR_ADMINISTRATIVO', 'GESTOR_GERAL', 'ADMIN']
 
 interface Props {
-  projeto: { id: string; documentos?: any[]; tarefas?: any[] }
+  projeto: { id: string; documentos?: any[]; tarefas?: any[]; pendencias?: any[] }
   onAtualizar: () => void
   tarefaId?: string | null                 // mostra só os arquivos desta tarefa e anexa a ela
   onTarefaChange?: (id: string | null) => void
@@ -38,6 +38,8 @@ export function ArquivosProjeto({ projeto, onAtualizar, tarefaId = null, onTaref
   const tarefas = (projeto.tarefas || []).filter((t: any) => t.status !== 'CANCELADA')
   const nomeTarefa = (id: string | null) => tarefas.find((t: any) => t.id === id)?.titulo || (projeto.tarefas || []).find((t: any) => t.id === id)?.titulo
   const docs = (projeto.documentos || []).filter((d: any) => !tarefaId || d.tarefaId === tarefaId)
+
+  const pedidoDaAcao = (acaoId: string) => (projeto.pendencias || []).find((p: any) => p.acoes?.some((a: any) => a.id === acaoId))?.numeroPedido
 
   function escolherTarefa(id: string | null) {
     setTarefaLocal(id)
@@ -161,6 +163,7 @@ export function ArquivosProjeto({ projeto, onAtualizar, tarefaId = null, onTaref
                         <p className="text-xs text-gray-400 truncate">
                           {doc.usuario?.nome || '—'} · {formatDate(doc.criadoEm)}
                           {doc.tarefaId && !tarefaId && nomeTarefa(doc.tarefaId) && ` · Tarefa: ${nomeTarefa(doc.tarefaId)}`}
+                          {doc.acaoPendenciaId && ` · Pendência: pedido ${pedidoDaAcao(doc.acaoPendenciaId) || '—'}`}
                         </p>
                       </div>
                       <a href={doc.url} target="_blank" rel="noopener noreferrer"
